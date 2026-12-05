@@ -79,7 +79,7 @@ test('walls on the raid side hold raiders off and one segment is smashed', () =>
 test('a field yields food at dawn after maturing, and the report says why', () => {
   const w = fresh();
   w.cabin.storage.food = 0;
-  assert.ok(build(w, { type: 'field', x: 5, y: 17 }).ok);
+  assert.ok(build(w, { type: 'field', x: 9, y: 19 }).ok);
   w.tick = 0;
   w.build.fields[0].tick = 0; w.build.fields[0].readyTick = 72;
   tick(w, 144 + 40);

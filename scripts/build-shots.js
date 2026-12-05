@@ -49,7 +49,7 @@ try {
   console.log('screen', await at(10, 14), await page.evaluate(() => [window.__R.dpr, window.__R.Z, JSON.stringify(window.__R.camPx)]));
   for (const ty of [14, 15, 12]) console.log('wall', await click('wall', 10, ty));
   console.log('trap', await click('trap', 11, 17));
-  console.log('field', await click('field', 4, 17));
+  console.log('field', await click('field', 9, 19));
   console.log('bad tile hover:', await click('wall', 7, 14, true));
   await page.mouse.move(400, 300);
   await page.screenshot({ path: path.join(out, 'build-1-placed.png') });
