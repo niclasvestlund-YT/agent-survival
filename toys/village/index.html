@@ -1,0 +1,333 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Village</title>
+<style>html,body{margin:0;height:100%;background:#1a1b1f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+body{display:flex;align-items:center;justify-content:center}canvas{image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;touch-action:none;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// VILLAGE: click to drop a worker. Workers fell trees and build what the village needs. Watch it grow, day to night.
+const W = 480, H = 270, CX = 240, CY = 150;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'); cv.width = W; cv.height = H;
+function fit() { let s = Math.min(innerWidth / W, innerHeight / H); if (s >= 2) s = Math.floor(s); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; }
+addEventListener('resize', fit); fit();
+
+// ---------- audio (procedural) ----------
+let AC = null, master = null;
+function audio() { if (AC) return AC; try { AC = new (window.AudioContext || window.webkitAudioContext)(); const comp = AC.createDynamicsCompressor(); master = AC.createGain(); master.gain.value = 0.55; master.connect(comp); comp.connect(AC.destination); } catch (e) {} if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const note = (i) => 196 * Math.pow(2, PENT[Math.max(0, Math.min(PENT.length - 1, i))] / 12);
+function tone(f, d = 0.1, type = 'sine', v = 0.15, slide = 0, delay = 0) {
+  if (!AC || AC.state !== 'running') return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d = 0.15, v = 0.15, f0 = 3000, f1 = 300) {
+  if (!AC || AC.state !== 'running') return; const t = AC.currentTime, n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0);
+  for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'lowpass';
+  fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(master); s.start(t);
+}
+let lastTick = 0;
+const sfx = {
+  drop: (n) => { tone(note(n % 6 + 2), 0.14, 'triangle', 0.12, 120); tone(note(n % 6 + 2) * 2, 0.07, 'sine', 0.05); noise(0.05, 0.05, 2500, 500); },
+  hammer: () => { const now = performance.now(); if (now - lastTick < 55) return; lastTick = now; tone(300 + Math.random() * 140, 0.045, 'square', 0.035, -120); noise(0.04, 0.05, 3500, 800); },
+  chop: () => { noise(0.07, 0.07, 1800, 250); tone(150, 0.06, 'triangle', 0.06, -40); },
+  thud: () => { tone(80, 0.25, 'sine', 0.3, -30); noise(0.25, 0.14, 1200, 100); },
+  done: (n) => { [0, 2, 4].forEach((k, i) => tone(note(k + (n % 4) * 2 + 3), 0.3, 'triangle', 0.11, 0, i * 0.07)); tone(note(12), 0.35, 'sine', 0.05, 0, 0.2); noise(0.18, 0.06, 4000, 500); },
+  bell: () => { [0, 7].forEach((k, i) => { tone(note(k + 5), 1.0, 'sine', 0.16, 0, i * 0.18); tone(note(k + 5) * 2.76, 0.5, 'sine', 0.04, 0, i * 0.18); }); },
+  hop: () => tone(520, 0.1, 'sine', 0.08, 300),
+};
+
+// ---------- palette ----------
+const P = { grass: '#697a4a', grass2: '#728555', grass3: '#5a6b3f', dirt: '#7b6b53', dirtHi: '#8a7a60', dirtLo: '#66583f', wood: '#8b6b47', woodHi: '#a98558', woodLo: '#4a3826', rust: '#7a4a32', rustHi: '#9a5f42', rustLo: '#5a3626', ash: '#4d4743', iron: '#5d5f63', stone: '#76726c', stoneHi: '#8c8780', ember: '#e8772e', emberHi: '#ffcf70', leaf: '#384a33', leaf2: '#44593a', leaf3: '#566e45', thatch: '#b09556', thatchHi: '#c8ad6c' };
+let seed = 11; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); const rr = (a, b) => a + rnd() * (b - a);
+const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+function disc(x, y, r, c) { ctx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy + 0.5)); ctx.fillRect(x - w, y + dy, w * 2, 1); } }
+function shadow(x, y, rx, a = 0.3) { ctx.fillStyle = 'rgba(12,14,20,' + a + ')'; x = Math.round(x); y = Math.round(y); const ry = Math.max(1, Math.round(rx * 0.38)); for (let dy = -ry; dy <= ry; dy++) { const w = Math.round(rx * Math.sqrt(1 - (dy * dy) / (ry * ry + 0.01))); ctx.fillRect(x - w, y + dy, w * 2, 1); } }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const easeOutBounce = (x) => { const n1 = 7.5625, d1 = 2.75; if (x < 1 / d1) return n1 * x * x; if (x < 2 / d1) return n1 * (x -= 1.5 / d1) * x + 0.75; if (x < 2.5 / d1) return n1 * (x -= 2.25 / d1) * x + 0.9375; return n1 * (x -= 2.625 / d1) * x + 0.984375; };
+
+// ---------- world ----------
+const POND = { x: 88, y: 214, rx: 44, ry: 22 };
+const inPond = (x, y, m = 0) => { const dx = (x - POND.x) / (POND.rx + m), dy = (y - POND.y) / (POND.ry + m * 0.6); return dx * dx + dy * dy < 1; };
+const ground = document.createElement('canvas'); ground.width = W; ground.height = H; const gx = ground.getContext('2d');
+function grect(x, y, w, h, c) { gx.fillStyle = c; gx.fillRect(Math.round(x), Math.round(y), w, h); }
+function gdisc(x, y, r, c) { gx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy + 0.5)); gx.fillRect(x - w, y + dy, w * 2, 1); } }
+function paintGround() {
+  gx.fillStyle = P.grass; gx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 520; i++) { const x = rnd() * W, y = rnd() * H, k = rnd(); grect(x, y, 1 + (k < 0.4 ? 2 : 0), 1 + (k > 0.8 ? 1 : 0), k < 0.5 ? P.grass2 : P.grass3); }
+  for (let i = 0; i < 40; i++) { const x = rnd() * W, y = rnd() * H; if (inPond(x, y, 6)) continue; grect(x, y - 2, 1, 2, P.grass3); grect(x + 1, y - 3, 1, 3, P.grass3); grect(x - 1, y - 2, 1, 2, P.grass2); }
+  for (let i = 0; i < 26; i++) { const x = rnd() * W, y = rnd() * H; if (inPond(x, y, 6)) continue; grect(x, y, 1, 1, rnd() < 0.5 ? '#c9b27a' : '#b5623a'); }
+  // pond: dirt rim, light shallows, mid, dark deep
+  const ell = (rx, ry, c, ox = 0, oy = 0) => { gx.fillStyle = c; for (let dy = -ry; dy <= ry; dy++) { const w = Math.round(rx * Math.sqrt(1 - (dy * dy) / (ry * ry))); gx.fillRect(POND.x + ox - w, POND.y + oy + dy, w * 2, 1); } };
+  ell(POND.rx + 3, POND.ry + 3, P.dirtLo); ell(POND.rx + 1, POND.ry + 1, P.dirt); ell(POND.rx, POND.ry, '#86a39a'); ell(POND.rx - 4, POND.ry - 3, '#62867f'); ell(POND.rx - 10, POND.ry - 7, '#46686c'); ell(POND.rx - 18, POND.ry - 11, '#2f4a55', 3, 1); ell(POND.rx - 26, POND.ry - 14, '#25404c', 4, 2);
+  for (let i = 0; i < 14; i++) { const a = rnd() * 6.28; grect(POND.x + Math.cos(a) * (POND.rx + 2), POND.y + Math.sin(a) * (POND.ry + 2), 2, 2, P.stone); }
+  // campfire clearing
+  gdisc(CX, CY + 3, 17, P.dirtLo); gdisc(CX, CY + 3, 15, P.dirt); for (let i = 0; i < 30; i++) { const a = rnd() * 6.28, r = rnd() * 14; grect(CX + Math.cos(a) * r, CY + 3 + Math.sin(a) * r * 0.9, 1, 1, rnd() < 0.5 ? P.dirtHi : P.dirtLo); }
+}
+function addPath(x1, y1, x2, y2) { const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2); for (let i = 0; i <= n; i++) { const k = i / n, x = lerp(x1, x2, k) + Math.sin(k * 9) * 1.2, y = lerp(y1, y2, k); gdisc(x, y, 3, P.dirtLo); } for (let i = 0; i <= n; i++) { const k = i / n, x = lerp(x1, x2, k) + Math.sin(k * 9) * 1.2, y = lerp(y1, y2, k); gdisc(x, y, 2, P.dirt); if (i % 3 === 0) grect(x + (i % 2 ? 1 : -1), y, 1, 1, P.dirtHi); } }
+
+let trees = [], blds = [], workers = [], vills = [], parts = [], rings = [], flies = [];
+let tod = 0.38, T = 0, built = 0, wood = 0, shake = 0, flash = 0, zoomPulse = 0, clicks = 0, hinted = false, rngWorkerColor = 0, milestone = 0;
+const CYCLE = 48;
+function genTrees() {
+  trees = []; let tries = 0;
+  while (trees.length < 40 && tries++ < 800) {
+    const x = rr(10, W - 10), y = rr(40, H - 6), d = Math.hypot(x - CX, (y - CY) * 1.4);
+    if (d < 62 || inPond(x, y, 10)) continue; if (trees.some((t) => Math.hypot(t.x - x, (t.y - y) * 1.6) < 14)) continue;
+    trees.push({ x, y, kind: rnd() < 0.5 ? 0 : 1, ph: rnd() * 6.28, fall: -1, dir: 1, claimed: null, sc: rr(0.85, 1.15) });
+  }
+}
+function reset() { seed = 11; paintGround(); genTrees(); blds = []; workers = []; vills = []; parts = []; rings = []; built = 0; wood = 0; milestone = 0; T = 0; tod = 0.38; flies = []; for (let i = 0; i < 18; i++) flies.push({ x: rr(20, W - 20), y: rr(50, H - 20), ph: rnd() * 6.28, sp: rr(0.5, 1.2) }); ensureSites(); }
+
+// ---------- buildings ----------
+const TYPES = {
+  house: { w: 18, h: 22, need: 5, hw: 11, d: 9 }, hut: { w: 14, h: 17, need: 3.4, hw: 9, d: 7 }, well: { w: 12, h: 14, need: 2.4, hw: 8, d: 6 },
+  farm: { w: 28, h: 16, need: 4.2, hw: 16, d: 15 }, lamp: { w: 6, h: 18, need: 1.2, hw: 4, d: 3 }, tower: { w: 14, h: 38, need: 7.5, hw: 9, d: 7 },
+  stall: { w: 18, h: 18, need: 3.2, hw: 11, d: 7 }, hall: { w: 32, h: 28, need: 10, hw: 19, d: 11 },
+};
+function pickType() {
+  const done = (t) => blds.filter((b) => b.type === t).length, n = blds.length;
+  const opts = [['house', 5, true], ['hut', 3, n >= 2], ['well', 1.2, n >= 3 && done('well') < 3], ['farm', 2.2, n >= 3], ['lamp', 2, n >= 3], ['stall', 1.4, n >= 5 && done('stall') < 4], ['tower', 1, n >= 8 && done('tower') < 3], ['hall', 0.9, n >= 11 && done('hall') < 3]];
+  if (n === 0) return 'house'; if (n === 1) return 'hut'; if (n === 2) return 'well';
+  const av = opts.filter((o) => o[2]); let tot = av.reduce((s, o) => s + o[1], 0), r = rnd() * tot; for (const o of av) { r -= o[1]; if (r <= 0) return o[0]; } return 'house';
+}
+function overlaps(x, y, def, skip) {
+  const ax1 = x - def.hw - 3, ax2 = x + def.hw + 3, ay1 = y - def.d - 2, ay2 = y + 3;
+  if (Math.abs(x - CX) < def.hw + 18 && y > CY - 14 - 0 && y - def.d < CY + 12) return true;
+  for (const b of blds) { if (b === skip) continue; const d2 = TYPES[b.type]; if (ax1 < b.x + d2.hw && ax2 > b.x - d2.hw && ay1 < b.y && ay2 > b.y - d2.d) return true; }
+  return false;
+}
+function planSite() {
+  const def0 = null; const type = pickType(), def = TYPES[type]; let best = null, bs = 1e9;
+  const R = 40 + 19 * Math.sqrt(blds.length + 1);
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * 6.283, r = 26 + Math.sqrt(rnd()) * R, x = CX + Math.cos(a) * r * 1.35, y = CY + Math.sin(a) * r * 0.78;
+    if (x < 26 + def.hw || x > W - 26 - def.hw || y < 52 + def.d || y > H - 16) continue; if (inPond(x, y, def.hw + 4)) continue;
+    if (x > W - 56 && y < 40) continue; if (x < 70 && y > H - 28) continue; if (overlaps(x, y, def)) continue;
+    const tr = trees.filter((t) => t.fall < 0 && Math.abs(t.x - x) < def.hw + 5 && t.y > y - def.d - 12 && t.y < y + 5);
+    const s = r + tr.length * 6 + rnd() * 9; if (s < bs) { bs = s; best = { x, y, tr }; }
+  }
+  if (!best) return null;
+  const b = { type, x: best.x, y: best.y, prog: 0, done: false, pop: 0, hit: 0, workers: 0, trees: best.tr, seed: rnd(), doneT: 0, smokeT: rnd(), need: def.need, spawn: 0, pend: 1 };
+  best.tr.forEach((t) => (t.marked = b)); blds.push(b); rings.push({ x: b.x, y: b.y, r: 3, t: 0.4, c: 'rgba(255,207,112,0.8)', g: 40 });
+  return b;
+}
+function ensureSites() { const open = blds.filter((b) => !b.done).length; const want = Math.max(1, Math.ceil((workers.length + 1) / 2)); for (let i = open; i < want && blds.length < 70; i++) { if (!planSite()) break; } }
+
+// ---------- actors ----------
+const SHIRTS = ['#b5623a', '#3f7f86', '#a98558', '#7f8a3e', '#8d4a4a', '#5d6f8a'];
+function drop(x, y) {
+  x = clamp(x, 8, W - 8); y = clamp(y, 40, H - 6); if (inPond(x, y, 2)) { const a = Math.atan2((y - POND.y) / POND.ry, (x - POND.x) / POND.rx); x = POND.x + Math.cos(a) * (POND.rx + 6); y = POND.y + Math.sin(a) * (POND.ry + 5); }
+  clicks++;
+  const near = workers.find((w) => Math.hypot(w.x - x, w.y - y) < 9);
+  if (workers.length >= 26 || near) { // too many / clicked a worker: cheer and hurry nearby ones
+    workers.forEach((w) => { if (Math.hypot(w.x - x, w.y - y) < 60) { w.hop = 0.35; w.boost = 3; } }); sfx.hop();
+    rings.push({ x, y, r: 3, t: 0.4, c: 'rgba(255,207,112,0.8)', g: 60 }); return;
+  }
+  const w = { x, y, z: 60, vz: 0, spawn: 0, state: 'idle', job: null, tx: x, ty: y, an: rnd() * 6, shirt: SHIRTS[rngWorkerColor++ % SHIRTS.length], hat: rnd() < 0.5 ? P.woodHi : P.rustHi, face: 1, wt: 0, hop: 0, boost: 0, think: 0.25 };
+  workers.push(w); sfx.drop(workers.length); rings.push({ x, y, r: 2, t: 0.5, c: 'rgba(240,226,200,0.85)', g: 50 });
+  for (let i = 0; i < 8; i++) { const a = rnd() * 6.28; parts.push({ x, y, vx: Math.cos(a) * 24, vy: Math.sin(a) * 8 - 6, t: 0.5, t0: 0.5, c: P.dirtHi, s: 1, g: 20 }); }
+  hinted = true; ensureSites();
+}
+function chooseJob(w) {
+  let best = null, bd = 1e9;
+  for (const b of blds) { if (b.done || b.workers >= 3) continue; const d = Math.hypot(b.x - w.x, b.y - w.y) + b.workers * 18; if (d < bd) { bd = d; best = b; } }
+  if (best) {
+    const tr = best.trees.find((t) => !t.claimed && t.fall < 0);
+    if (tr) { tr.claimed = w; w.job = { kind: 'chop', tree: tr, site: best }; w.tx = tr.x + (w.x < tr.x ? -4 : 4); w.ty = tr.y + 1; }
+    else if (best.trees.length === 0 || best.trees.every((t) => t.fall >= 0)) { best.workers++; w.job = { kind: 'build', site: best }; const off = (best.workers - 2) * 6; w.tx = best.x + off; w.ty = best.y + 4; }
+    else { w.job = null; }
+    if (w.job) { w.state = 'walk'; return; }
+  }
+  // nothing to do: idle-chop a far tree now and then, else wander near the fire
+  if (trees.filter((t) => t.fall < 0).length > 16 && rnd() < 0.45) { let bt = null, bdd = 1e9; for (const t of trees) { if (t.fall >= 0 || t.claimed || t.marked) continue; const d = Math.hypot(t.x - CX, t.y - CY) + rnd() * 30; if (d < bdd) { bdd = d; bt = t; } } if (bt) { bt.claimed = w; w.job = { kind: 'chop', tree: bt, site: null }; w.tx = bt.x + (w.x < bt.x ? -4 : 4); w.ty = bt.y + 1; w.state = 'walk'; return; } }
+  w.job = null; w.state = 'walk'; const a = rnd() * 6.28, r = rr(14, 40); w.tx = CX + Math.cos(a) * r * 1.3; w.ty = CY + 6 + Math.sin(a) * r * 0.7;
+}
+function addPuff(x, y, c = 'rgba(200,196,188,', n = 1) { for (let i = 0; i < n; i++) parts.push({ x: x + rr(-1, 1), y, vx: rr(-3, 4), vy: rr(-10, -6), t: 2.6, t0: 2.6, c, s: 2, smoke: true }); }
+function finish(b) {
+  b.done = true; b.pop = 0.0001; b.doneT = T; built++; sfx.done(built); shake = Math.max(shake, 0.25); flash = Math.max(flash, 0.06);
+  b.workers = 0; for (const w of workers) if (w.job && w.job.site === b) { w.job = null; w.state = 'idle'; w.think = 0.4; w.hop = 0.35; }
+  rings.push({ x: b.x, y: b.y - 4, r: 4, t: 0.6, c: 'rgba(255,207,112,0.9)', g: 70 });
+  for (let i = 0; i < 16; i++) { const a = rnd() * 6.28, s = rr(20, 55); parts.push({ x: b.x + rr(-8, 8), y: b.y - rr(2, 12), vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, t: 0.7, t0: 0.7, c: rnd() < 0.5 ? P.emberHi : P.woodHi, s: rnd() < 0.3 ? 2 : 1, g: 70 }); }
+  addPath(b.x, b.y + 3, CX, CY + 6);
+  if (b.type === 'house' || b.type === 'hut' || b.type === 'hall') { const n = b.type === 'hall' ? 3 : b.type === 'house' ? 2 : 1; for (let i = 0; i < n && vills.length < 44; i++) vills.push({ x: b.x, y: b.y + 2, home: b, state: 'in', tx: b.x, ty: b.y, an: rnd() * 6, shirt: SHIRTS[(rnd() * 6) | 0], face: 1, think: rr(0.5, 4), wait: 0 }); }
+  if (built % 8 === 0) { milestone = 1.4; sfx.bell(); flash = 0.25; zoomPulse = 1; rings.push({ x: CX, y: CY, r: 6, t: 1.4, c: 'rgba(255,207,112,0.8)', g: 150 }); for (const o of blds) if (o.done) for (let i = 0; i < 4; i++) parts.push({ x: o.x + rr(-6, 6), y: o.y - 10, vx: rr(-8, 8), vy: -rr(20, 45), t: 1.3, t0: 1.3, c: P.emberHi, s: 1, g: -4 }); }
+  ensureSites();
+}
+function stepWorker(w, dt) {
+  w.an += dt * 10; w.hop = Math.max(0, w.hop - dt); w.boost = Math.max(0, w.boost - dt); w.spawn += dt;
+  if (w.z > 0 || w.vz) { w.vz -= 320 * dt; w.z += w.vz * dt; if (w.z <= 0) { w.z = 0; if (w.vz < -60) { w.vz = -w.vz * 0.35; } else w.vz = 0; } return; }
+  const sp = (w.boost > 0 ? 62 : 42);
+  if (w.state === 'idle') { w.think -= dt; if (w.think <= 0) chooseJob(w); return; }
+  if (w.state === 'walk') {
+    const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
+    if (d < 2) { if (!w.job) { w.state = 'idle'; w.think = rr(0.6, 1.8); } else { w.state = w.job.kind; w.wt = 0; w.hitT = 0; } return; }
+    w.x += (dx / d) * sp * dt; w.y += (dy / d) * sp * dt; if (Math.abs(dx) > 0.5) w.face = dx > 0 ? 1 : -1;
+    if (inPond(w.x, w.y, 1)) { const a = Math.atan2((w.y - POND.y) / POND.ry, (w.x - POND.x) / POND.rx); w.x = POND.x + Math.cos(a) * (POND.rx + 2); w.y = POND.y + Math.sin(a) * (POND.ry + 1.6); }
+    return;
+  }
+  if (w.state === 'build') {
+    const b = w.job.site; w.wt += dt; w.hitT = (w.hitT || 0) + dt; w.face = b.x >= w.x ? 1 : -1;
+    const rate = (1 + (w.boost > 0 ? 0.6 : 0)) / b.need; b.prog = Math.min(1, b.prog + rate * dt);
+    if (w.hitT > 0.2) { w.hitT = 0; sfx.hammer(); b.hit = 0.1; shake = Math.max(shake, 0.02); parts.push({ x: w.x + w.face * 4, y: w.y - 2, vx: rr(-14, 14), vy: -rr(8, 24), t: 0.35, t0: 0.35, c: rnd() < 0.5 ? P.woodHi : P.dirtHi, s: 1, g: 90 }); }
+    if (b.prog >= 1 && !b.done) finish(b); return;
+  }
+  if (w.state === 'chop') {
+    const t = w.job.tree; w.wt += dt; w.hitT = (w.hitT || 0) + dt; w.face = t.x >= w.x ? 1 : -1;
+    if (w.hitT > 0.28) { w.hitT = 0; w.hits = (w.hits || 0) + 1; sfx.chop(); t.shake = 0.15; parts.push({ x: t.x, y: t.y - 5, vx: rr(-25, 25), vy: -rr(10, 30), t: 0.4, t0: 0.4, c: P.woodHi, s: 1, g: 90 }); parts.push({ x: t.x, y: t.y - 8, vx: rr(-12, 12), vy: -rr(5, 20), t: 0.5, t0: 0.5, c: P.leaf3, s: 1, g: 60 }); }
+    if ((w.hits || 0) >= 4) { w.hits = 0; t.fall = 0; t.dir = w.x < t.x ? 1 : -1; sfx.thud(); w.job = null; w.state = 'idle'; w.think = 0.3; }
+  }
+}
+function stepVillager(v, dt) {
+  v.an += dt * 8; const L = daylight(), night = L < 0.28;
+  if (v.state === 'in') { if (!night) { v.wait -= dt; if (v.wait <= 0) { v.state = 'out'; v.x = v.home.x; v.y = v.home.y + 3; v.think = rr(0.4, 2); } } return; }
+  if (night) { v.tx = v.home.x; v.ty = v.home.y + 3; v.state = 'home'; }
+  if (v.state === 'home') { const d = Math.hypot(v.tx - v.x, v.ty - v.y); if (d < 2) { v.state = 'in'; v.wait = rr(0.2, 2.5); return; } v.x += ((v.tx - v.x) / d) * 30 * dt; v.y += ((v.ty - v.y) / d) * 30 * dt; v.face = v.tx > v.x ? 1 : -1; return; }
+  v.think -= dt; const d = Math.hypot(v.tx - v.x, v.ty - v.y);
+  if (v.think <= 0 && d < 2) { const a = rnd() * 6.28, r = rr(8, 26); v.tx = clamp(v.home.x + Math.cos(a) * r * 1.4, 10, W - 10); v.ty = clamp(v.home.y + 4 + Math.sin(a) * r * 0.7, 46, H - 8); if (inPond(v.tx, v.ty, 4)) { v.tx = v.home.x; v.ty = v.home.y + 6; } v.think = rr(1, 4); }
+  if (d >= 2) { v.x += ((v.tx - v.x) / d) * 22 * dt; v.y += ((v.ty - v.y) / d) * 22 * dt; v.face = v.tx > v.x ? 1 : -1; }
+}
+
+// ---------- time / light ----------
+const daylight = () => clamp(0.5 - 0.72 * Math.cos(tod * 6.2832), 0, 1);
+const STOPS = [[0, [104, 120, 170]], [0.28, [190, 140, 134]], [0.5, [228, 204, 176]], [0.75, [252, 238, 214]], [1, [255, 246, 228]]];
+function ambient(L) { for (let i = 1; i < STOPS.length; i++) if (L <= STOPS[i][0]) { const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], k = (L - a) / (b - a); return 'rgb(' + ca.map((v, j) => Math.round(lerp(v, cb[j], k))).join(',') + ')'; } return 'rgb(255,246,228)'; }
+
+// ---------- step ----------
+function step(dt) {
+  T += dt; tod = (tod + dt / CYCLE) % 1; shake = Math.max(0, shake - dt * 1.8); flash = Math.max(0, flash - dt * 0.6); zoomPulse = Math.max(0, zoomPulse - dt * 1.6); milestone = Math.max(0, milestone - dt);
+  for (const w of workers) stepWorker(w, dt); for (const v of vills) stepVillager(v, dt);
+  for (const b of blds) { b.hit = Math.max(0, b.hit - dt); if (b.pop > 0) { b.pop += dt; if (b.pop > 1) b.pop = 0; }
+    if (b.done && (b.type === 'house' || b.type === 'hall' || b.type === 'hut') && !b.noSmoke) { b.smokeT -= dt; if (b.smokeT <= 0) { b.smokeT = rr(0.45, 0.8); const L = daylight(); addPuff(b.x + (b.type === 'hall' ? 10 : b.type === 'hut' ? 3 : 5), b.y - TYPES[b.type].h + (b.type === 'hut' ? 3 : 0), L < 0.5 ? 'rgba(210,206,200,' : 'rgba(190,186,180,'); } } }
+  for (const t of trees) { if (t.fall >= 0) { t.fall += dt; } if (t.shake) t.shake = Math.max(0, t.shake - dt); }
+  for (let i = trees.length - 1; i >= 0; i--) { const t = trees[i]; if (t.fall > 0.9) { wood++; for (let k = 0; k < 8; k++) parts.push({ x: t.x + t.dir * rr(2, 14), y: t.y - rr(0, 3), vx: rr(-20, 20), vy: -rr(10, 40), t: 0.5, t0: 0.5, c: k % 2 ? P.woodHi : P.leaf3, s: 1, g: 100 }); if (t.marked) t.marked.trees = t.marked.trees.filter((q) => q !== t); trees.splice(i, 1); } }
+  for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; if (p.smoke) { p.vx += Math.sin(T * 1.3 + p.y) * 3 * dt; } }
+  parts = parts.filter((p) => p.t > 0); for (const r of rings) { r.t -= dt; r.r += (r.g || 40) * dt; } rings = rings.filter((r) => r.t > 0);
+  if (parts.length > 700) parts.splice(0, parts.length - 700);
+  // fire embers
+  if (rnd() < dt * 14) parts.push({ x: CX + rr(-2, 2), y: CY - 3, vx: rr(-5, 5), vy: -rr(14, 30), t: 0.8, t0: 0.8, c: rnd() < 0.5 ? P.ember : P.emberHi, s: 1, g: -6 });
+  for (const f of flies) { f.ph += dt * f.sp; f.x += Math.cos(f.ph * 1.7) * 4 * dt; f.y += Math.sin(f.ph * 1.3) * 3 * dt; }
+  if (Math.floor(T * 4) !== Math.floor((T - dt) * 4)) ensureSites();
+}
+
+// ---------- render ----------
+function drawTree(t) {
+  const sw = t.fall < 0 ? Math.sin(T * 1.3 + t.ph) * 0.6 + (t.shake ? Math.sin(T * 60) * t.shake * 6 : 0) : 0;
+  ctx.save(); ctx.translate(Math.round(t.x), Math.round(t.y));
+  if (t.fall >= 0) { const k = Math.min(1, t.fall / 0.6), a = k * k * 1.45 * t.dir; ctx.rotate(a); ctx.globalAlpha = t.fall > 0.6 ? Math.max(0, 1 - (t.fall - 0.6) / 0.3) : 1; } else shadow(0, 0, 6 * t.sc, 0.3);
+  const s = t.sc;
+  rect(-1, -5, 2, 5, P.woodLo); rect(-1, -5, 1, 5, P.wood);
+  if (t.kind === 0) { disc(sw, -12 * s, Math.round(6 * s), P.leaf); disc(sw - 1, -13 * s, Math.round(5 * s), P.leaf2); disc(sw - 2, -15 * s, Math.round(3 * s), P.leaf3); rect(sw + 1, -9 * s, 3, 2, P.leaf); }
+  else { for (let i = 0; i < 4; i++) { const w = Math.round((7 - i * 1.6) * s), y = -4 - i * 5 * s; rect(sw * (i / 3) - w, y - 5, w * 2, 5, i % 2 ? P.leaf : P.leaf); rect(sw * (i / 3) - w, y - 5, Math.max(1, w - 1), 2, P.leaf2); rect(sw * (i / 3) - w, y - 5, 2, 1, P.leaf3); rect(sw * (i / 3) + w - 2, y - 2, 2, 2, '#2e3e2b'); } }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function lit() { const L = daylight(); return clamp((0.5 - L) / 0.4, 0, 1); }
+function roofRows(x, y, hw, rows, base, hi, lo) { for (let r = 0; r < rows; r++) { const half = Math.round(hw * (1 - r / rows)); rect(x - half, y - r, half * 2, 1, r === 0 ? lo : base); rect(x - half, y - r, 2, 1, hi); } }
+function drawBld(b, n) {
+  const x = Math.round(b.x), y = Math.round(b.y), d = TYPES[b.type], s = b.seed;
+  const roofC = s < 0.4 ? [P.rust, P.rustHi, P.rustLo] : s < 0.75 ? ['#5d6068', '#767a84', '#44474e'] : [P.thatch, P.thatchHi, '#8a7240'];
+  const lightOn = b.done && n > 0.15, win = lightOn ? (0.8 + 0.2 * Math.sin(T * 8 + s * 20) > 0.5 ? P.emberHi : '#f0b255') : '#2a2d33';
+  if (b.type === 'farm') {
+    shadow(x, y - 8, d.w / 2 + 2, 0.15);
+    rect(x - 14, y - 15, 28, 15, '#5a4632'); rect(x - 14, y - 15, 28, 1, '#6b543c'); rect(x - 14, y - 1, 28, 1, '#43321f');
+    const g = b.done ? clamp((T - b.doneT) / 7, 0, 1) : 0, vis = b.prog;
+    for (let i = 0; i < 5; i++) { const ry = y - 13 + i * 3; if (i / 5 > vis) break; rect(x - 13, ry + 1, 26, 1, '#6b543c'); if (b.done) for (let j = 0; j < 12; j++) { const h = 1 + Math.round(g * 3); rect(x - 12 + j * 2.1, ry - h + 1, 1, h, g > 0.6 ? '#c8a64e' : '#7f8a3e'); if (g > 0.6) rect(x - 12 + j * 2.1, ry - h, 1, 1, '#e0c26a'); } }
+    for (const px of [-14, 13]) for (const py of [-15, -1]) rect(x + px, y + py - 3, 1, 4, P.woodLo);
+    return;
+  }
+  shadow(x + 1, y, d.w / 2 + 1, 0.3);
+  const prog = b.done ? 1 : b.prog;
+  ctx.save();
+  if (b.done && b.pop > 0) { const e = Math.exp(-b.pop * 7) * Math.cos(b.pop * 24); ctx.translate(x, y); ctx.scale(1 - 0.09 * e, 1 + 0.2 * e); ctx.translate(-x, -y); }
+  if (b.hit > 0 && !b.done) ctx.translate(Math.round(Math.sin(T * 90) * 0.6), 0);
+  if (!b.done) { ctx.beginPath(); ctx.rect(x - 40, y - d.h * prog, 80, d.h * prog + 2); ctx.clip(); }
+  if (b.type === 'house' || b.type === 'hut' || b.type === 'hall') {
+    const w = d.w, wh = b.type === 'hut' ? 9 : b.type === 'hall' ? 14 : 12, hw = w / 2, rows = Math.round(hw * 0.95);
+    rect(x - hw, y - wh, w, wh, P.wood); rect(x - hw, y - wh, 2, wh, P.woodHi); rect(x + hw - 2, y - wh, 2, wh, '#6f5538'); for (let i = 2; i < wh; i += 3) rect(x - hw, y - i, w, 1, 'rgba(74,56,38,0.55)'); rect(x - hw, y - 1, w, 1, P.woodLo);
+    rect(x - 2, y - 7, 4, 7, P.woodLo); rect(x - 2, y - 7, 4, 1, '#33271b');
+    if (b.type === 'hall') { for (const wx of [-hw + 4, hw - 8]) { rect(x + wx, y - 10, 4, 4, win); rect(x + wx, y - 10, 4, 1, '#33271b'); rect(x + wx + 1, y - 10, 1, 4, '#33271b'); } rect(x + 9, y - wh - 14, 4, 8, P.ash); rect(x + 9, y - wh - 14, 1, 8, '#625b55'); rect(x - 12, y - wh - 10, 3, 6, P.ash); }
+    else { rect(x - hw + 3, y - wh + 3, 3, 3, win); rect(x - hw + 3, y - wh + 3, 3, 1, '#33271b'); if (b.type === 'house') { rect(x + hw - 6, y - wh + 3, 3, 3, win); rect(x + hw - 6, y - wh + 3, 3, 1, '#33271b'); } rect(x + (b.type === 'hut' ? 3 : 5), y - wh - rows + 2, 3, 5, P.ash); rect(x + (b.type === 'hut' ? 3 : 5), y - wh - rows + 2, 1, 5, '#625b55'); }
+    roofRows(x, y - wh + 1, hw + 3, rows + 2, roofC[0], roofC[1], roofC[2]);
+    for (let r = 2; r < rows + 1; r += 3) rect(x - Math.round((hw + 3) * (1 - r / (rows + 2))) + 2, y - wh + 1 - r, Math.round((hw + 3) * (1 - r / (rows + 2))) * 2 - 3, 1, 'rgba(0,0,0,0.16)');
+  } else if (b.type === 'well') {
+    rect(x - 5, y - 5, 10, 5, P.stone); rect(x - 5, y - 5, 10, 1, P.stoneHi); rect(x - 5, y - 1, 10, 1, '#5a5650'); rect(x - 3, y - 6, 6, 2, '#2f4a55'); rect(x - 2, y - 6, 2, 1, '#62867f');
+    rect(x - 5, y - 13, 1, 8, P.woodLo); rect(x + 4, y - 13, 1, 8, P.woodLo); roofRows(x, y - 12, 7, 4, P.rust, P.rustHi, P.rustLo); rect(x - 1, y - 11, 1, 5, P.woodHi); rect(x - 1, y - 7, 2, 2, P.iron);
+  } else if (b.type === 'lamp') {
+    rect(x - 1, y - 14, 2, 14, P.iron); rect(x - 1, y - 14, 1, 14, '#74767b'); rect(x - 3, y - 18, 6, 5, '#2a2d33'); rect(x - 2, y - 17, 4, 3, lightOn || n > 0.15 && b.done ? P.emberHi : '#7d7364'); rect(x - 3, y - 19, 6, 1, P.rustLo); rect(x - 2, y - 1, 4, 1, '#3a3d42');
+  } else if (b.type === 'tower') {
+    for (const lx of [-6, 4]) { rect(x + lx, y - 24, 2, 24, P.wood); rect(x + lx, y - 24, 1, 24, P.woodHi); } for (let i = 0; i < 4; i++) { rect(x - 5, y - 4 - i * 6, 10, 1, P.woodLo); }
+    for (let i = 0; i < 3; i++) { for (let k = 0; k < 6; k++) { rect(x - 5 + k * 2, y - 5 - i * 6 - k, 2, 1, 'rgba(74,56,38,0.7)'); } }
+    rect(x - 8, y - 28, 16, 5, P.wood); rect(x - 8, y - 28, 16, 1, P.woodHi); rect(x - 8, y - 24, 16, 1, P.woodLo); rect(x - 4, y - 27, 3, 3, win); rect(x + 2, y - 27, 3, 3, win); roofRows(x, y - 28, 11, 8, P.rust, P.rustHi, P.rustLo); rect(x - 1, y - 38, 2, 3, P.woodLo); rect(x, y - 38, 4, 2, P.ember);
+  } else if (b.type === 'stall') {
+    rect(x - 8, y - 13, 1, 13, P.woodLo); rect(x + 7, y - 13, 1, 13, P.woodLo); rect(x - 8, y - 6, 16, 6, P.wood); rect(x - 8, y - 6, 16, 1, P.woodHi);
+    for (let i = 0; i < 8; i++) rect(x - 9 + i * 2.3, y - 15, 3, 4, i % 2 ? P.rustHi : '#cfc4ad'); rect(x - 9, y - 11, 18, 1, 'rgba(0,0,0,0.2)');
+    rect(x - 6, y - 8, 2, 2, '#b5623a'); rect(x - 2, y - 8, 2, 2, '#c8a64e'); rect(x + 2, y - 8, 2, 2, '#7f8a3e');
+  }
+  ctx.restore();
+  if (!b.done) { // scaffold, poles and foundation
+    rect(x - d.hw + 2, y - 1, d.hw * 2 - 4, 2, P.dirtLo); const hh = Math.max(8, d.h * 0.8);
+    for (const px of [-d.hw + 3, d.hw - 4]) { rect(x + px, y - hh, 1, hh, P.woodHi); } rect(x - d.hw + 3, y - hh * 0.55, d.hw * 2 - 6, 1, P.woodHi); rect(x - d.hw + 3, y - hh, d.hw * 2 - 6, 1, P.woodHi);
+    rect(x - 4, y - 8 * prog - 1, 8, 2, 'rgba(240,226,200,0.5)');
+    rect(x - 7, y + 4, 14, 2, 'rgba(12,14,20,0.2)'); rect(x - 7, y + 4, 14 * prog, 2, P.emberHi);
+  }
+}
+function drawWorker(w, n) {
+  const spawnE = clamp(w.spawn / 0.5, 0, 1); let bob = 0, legs = 0;
+  if (w.state === 'walk') { legs = Math.sin(w.an) > 0 ? 1 : -1; bob = Math.abs(Math.sin(w.an)) > 0.5 ? 1 : 0; }
+  const hop = w.hop > 0 ? Math.sin((1 - w.hop / 0.35) * 3.14) * 5 : 0, x = Math.round(w.x), y = Math.round(w.y - w.z - hop);
+  shadow(w.x, w.y, 3 + Math.min(4, w.z / 16) * 0, 0.34 - Math.min(0.2, w.z / 200));
+  rect(x - 2, y - 3 + (legs > 0 ? 0 : 1), 1, 3 - (legs > 0 ? 0 : 1), '#3a2f26'); rect(x + 1, y - 3 + (legs < 0 ? 0 : 1), 1, 3 - (legs < 0 ? 0 : 1), '#3a2f26');
+  rect(x - 2, y - 8 - bob, 4, 5, w.shirt); rect(x - 2, y - 8 - bob, 1, 5, 'rgba(255,255,255,0.2)'); rect(x - 2, y - 4 - bob, 4, 1, '#3a2f26');
+  rect(x - 2, y - 11 - bob, 4, 3, '#d9a77e'); rect(x - 2, y - 11 - bob, 1, 3, '#e8bd96'); rect(x - 2, y - 12 - bob, 4, 2, w.hat); rect(x - 3, y - 10 - bob, 6, 1, w.hat);
+  if (w.state === 'build' || w.state === 'chop') {
+    const up = ((w.wt * (w.boost > 0 ? 6 : 4.5)) % 1) < 0.5, f = w.face, tool = w.state === 'chop' ? P.iron : '#8a8d92';
+    if (up) { rect(x + f * 2, y - 13, 1, 5, P.woodHi); rect(x + f * 2 - (f > 0 ? 1 : 0), y - 14, 3, 2, tool); } else { rect(x + (f > 0 ? 2 : -6), y - 7, 5, 1, P.woodHi); rect(x + (f > 0 ? 6 : -8), y - 9, 2, 4, tool); }
+  }
+}
+function drawVill(v) { if (v.state === 'in') return; const x = Math.round(v.x), y = Math.round(v.y), mv = v.state !== 'out' || Math.hypot(v.tx - v.x, v.ty - v.y) > 2, bob = mv && Math.sin(v.an) > 0 ? 1 : 0; shadow(v.x, v.y, 2.5, 0.3); rect(x - 1, y - 2, 1, 2, '#3a2f26'); rect(x + 1, y - 2 + bob, 1, 2 - bob, '#3a2f26'); rect(x - 2, y - 6 - bob, 4, 4, v.shirt); rect(x - 2, y - 6 - bob, 1, 4, 'rgba(255,255,255,0.18)'); rect(x - 2, y - 9 - bob, 4, 3, '#d9a77e'); rect(x - 2, y - 10 - bob, 4, 2, '#4a3826'); }
+function drawFire(n) {
+  const x = CX, y = CY; shadow(x, y + 3, 11, 0.3); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; rect(x + Math.cos(a) * 6 - 1, y + 1 + Math.sin(a) * 3, 3, 2, i % 2 ? P.stone : '#6a665f'); rect(x + Math.cos(a) * 6 - 1, y + 1 + Math.sin(a) * 3, 3, 1, P.stoneHi); }
+  rect(x - 4, y - 1, 8, 2, P.woodLo); rect(x - 3, y - 2, 6, 1, P.wood);
+  const f = Math.sin(T * 17) * 0.5 + 0.5, f2 = Math.sin(T * 23 + 1) * 0.5 + 0.5;
+  rect(x - 3, y - 4 - f * 2, 6, 3 + f * 2, P.ember); rect(x - 2, y - 7 - f2 * 3, 4, 5 + f2 * 3, P.ember); rect(x - 1, y - 9 - f * 3, 2, 5 + f * 2, P.emberHi); rect(x - 1, y - 4, 2, 3, '#fff3c4');
+  // log seats and wood pile (grows with felled trees)
+  rect(x - 18, y + 5, 7, 3, P.wood); rect(x - 18, y + 5, 7, 1, P.woodHi); rect(x + 12, y + 6, 7, 3, P.wood); rect(x + 12, y + 6, 7, 1, P.woodHi);
+  const lg = Math.min(wood, 18), px = x + 26, py = y + 12; if (lg > 0) shadow(px + 3, py + 1, 7 + lg / 4, 0.28);
+  for (let i = 0; i < lg; i++) { const row = i < 6 ? 0 : i < 11 ? 1 : i < 15 ? 2 : 3, col = i - [0, 6, 11, 15][row]; rect(px - 1 + col * 3 + row * 1.5, py - row * 2.4 - 2, 3, 2, i % 2 ? P.woodHi : P.wood); rect(px - 1 + col * 3 + row * 1.5, py - row * 2.4 - 2, 1, 2, '#c9a56e'); }
+}
+function glow(x, y, r, a, col = '255,150,60') { const g = ctx.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, 'rgba(' + col + ',' + a + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+function render() {
+  const L = daylight(), n = lit(), sx = shake > 0 ? Math.round((Math.random() - 0.5) * shake * 6) : 0, sy = shake > 0 ? Math.round((Math.random() - 0.5) * shake * 6) : 0;
+  ctx.setTransform(1, 0, 0, 1, sx, sy); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(ground, 0, 0);
+  // pond ripples
+  for (let i = 0; i < 4; i++) { const k = ((T * 0.25 + i / 4) % 1), rx = 6 + k * 22, a = (1 - k) * 0.35; ctx.strokeStyle = 'rgba(210,235,230,' + a + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(POND.x - 8 + Math.sin(i * 2.1) * 14, POND.y + 1 + Math.cos(i * 1.7) * 4, rx, rx * 0.4, 0, 0, 6.283); ctx.stroke(); }
+  // depth-sorted entities
+  const list = []; for (const t of trees) list.push([t.y, () => drawTree(t)]); for (const b of blds) list.push([b.y, () => drawBld(b, n)]); for (const w of workers) list.push([w.y + 0.1, () => drawWorker(w, n)]); for (const v of vills) list.push([v.y, () => drawVill(v)]); list.push([CY + 1, () => drawFire(n)]);
+  list.sort((a, b) => a[0] - b[0]); for (const e of list) e[1]();
+  // particles
+  for (const p of parts) { const k = p.t / p.t0; if (p.smoke) { const r = 2 + (1 - k) * 4; ctx.fillStyle = p.c + (0.38 * k * Math.min(1, (1 - k) * 8)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill(); } else { ctx.globalAlpha = Math.min(1, k * 1.6); rect(p.x, p.y, p.s, p.s, p.c); ctx.globalAlpha = 1; } }
+  for (const r of rings) { ctx.strokeStyle = r.c.replace(/[\d.]+\)$/, (r.t * 1.5).toFixed(2) + ')'); ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.5, 0, 0, 6.283); ctx.stroke(); }
+  // lighting: cool/warm ambient multiply, then warm point lights
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = ambient(L); ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  const fl = 0.9 + Math.sin(T * 13) * 0.06 + Math.sin(T * 7.3) * 0.04; glow(CX, CY - 4, 56 + n * 28, (0.1 + 0.38 * n) * fl);
+  for (const b of blds) { if (!b.done) continue; const d = TYPES[b.type]; if (n > 0.1) { if (b.type === 'lamp') glow(b.x, b.y - 15, 30, 0.34 * n); else if (b.type === 'tower') glow(b.x, b.y - 26, 38, 0.34 * n); else if (b.type === 'stall') glow(b.x, b.y - 8, 20, 0.16 * n); else if (b.type !== 'well' && b.type !== 'farm') glow(b.x - d.w / 4, b.y - 7, 15, 0.2 * n * (0.9 + 0.1 * Math.sin(T * 6 + b.seed * 9))); } }
+  ctx.globalCompositeOperation = 'source-over';
+  if (n > 0.2) for (const f of flies) { const a = (0.35 + 0.65 * Math.max(0, Math.sin(f.ph * 3))) * n; ctx.globalAlpha = a; rect(f.x, f.y, 1, 1, '#e6f08a'); ctx.globalAlpha = a * 0.25; rect(f.x - 1, f.y - 1, 3, 3, '#e6f08a'); ctx.globalAlpha = 1; }
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.98); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,7,12,' + (0.3 + 0.12 * n) + ')'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  if (flash > 0) { ctx.fillStyle = 'rgba(255,225,170,' + flash * 0.4 + ')'; ctx.fillRect(0, 0, W, H); }
+  // hud: day dial (top right), built pips (bottom left)
+  const dx = W - 20, dy = 20; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 - 1.5708; rect(dx + Math.cos(a) * 11 - 1, dy + Math.sin(a) * 11 - 1, 2, 2, 'rgba(235,225,205,0.5)'); }
+  const ang = tod * 6.283, mx = dx - Math.sin(ang) * 11, my = dy + Math.cos(ang) * 11; disc(mx, my, 4, 'rgba(20,22,26,0.8)'); if (L > 0.3) { disc(mx, my, 3, P.ember); disc(mx - 1, my - 1, 1, P.emberHi); } else { disc(mx, my, 3, '#cdd3de'); disc(mx + 1, my - 1, 2, '#1c2030'); disc(mx - 1, my, 1, '#aab2c2'); }
+  for (let i = 0; i < Math.min(built, 48); i++) rect(8 + (i % 24) * 5, H - 10 - Math.floor(i / 24) * 5, 3, 3, i < built - 1 || milestone <= 0 ? '#e8a03c' : P.emberHi);
+  if (!hinted && T > 0.8) { const k = (T % 1.6) / 1.6, hx = CX - 72, hy = CY + 38; ctx.globalAlpha = 0.9; ctx.strokeStyle = 'rgba(255,207,112,' + (1 - k) + ')'; ctx.beginPath(); ctx.ellipse(hx, hy + 4, 4 + k * 14, (4 + k * 14) * 0.5, 0, 0, 6.283); ctx.stroke(); const dn = k < 0.2 ? k / 0.2 : 1; const py = hy - 4 + dn * 3; for (const [ox, oy, w, h, c] of [[0, 0, 2, 9, '#f0e2c8'], [-1, 5, 4, 5, '#f0e2c8'], [2, 6, 3, 5, '#f0e2c8'], [-2, 0, 1, 1, '#2a2d33']]) rect(hx + ox, py + oy, w, h, c); ctx.globalAlpha = 1; }
+}
+function toWorld(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
+cv.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); const [x, y] = toWorld(e); drop(x, y); });
+let last = performance.now(), acc = 0;
+function loop(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } render(); requestAnimationFrame(loop); }
+reset();
+window.TOY = { step, click: drop, state: () => ({ workers: workers.length, built, sites: blds.filter((b) => !b.done).length, blds: blds.length, trees: trees.length, wood, tod, vills: vills.length, parts: parts.length }), setTod: (v) => (tod = v), reset, render };
+requestAnimationFrame(loop);
+</script></body></html>
