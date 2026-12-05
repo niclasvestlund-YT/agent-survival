@@ -45,4 +45,5 @@ add('teach_skill', 'Teach Bosse a skill in plain words (text) or structured form
     .optional(),
 });
 add('set_night_plan', 'Set or cancel the standing night plan (side to guard, flee threshold); costs 3 usage', '/api/nightplan', { text: z.string().max(400) });
+add('place_structure', 'Place a wall/trap/field near the cabin (x 2-12, y 9-21) or remove one; costs 1 usage plus materials', '/api/build', { type: z.enum(['wall', 'trap', 'field', 'remove']), x: z.number(), y: z.number() });
 await server.connect(new StdioServerTransport());

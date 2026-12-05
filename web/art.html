@@ -36,6 +36,14 @@
     <div id="skillMsg" role="status"></div>
   </div>
 </section>
+<section id="buildBar" class="panel slim">
+  <span class="bb-title">Build</span>
+  <button type="button" data-tool="wall" title="Wall segment: 2 wood. Blocks movement; helps against raids on that side.">Wall</button>
+  <button type="button" data-tool="trap" title="Trap: 2 wood + 1 stone. Catches raiders from its side, once.">Trap</button>
+  <button type="button" data-tool="field" title="Field: 2 wood. Yields 2 food each dawn once grown.">Field</button>
+  <button type="button" data-tool="remove" title="Remove a structure (free).">Remove</button>
+  <span id="buildHint" role="status"></span>
+</section>
 <section id="chat" class="panel">
   <div id="log"></div>
   <form id="say"><input id="words" autocomplete="off" maxlength="1000" placeholder="Tell Bosse what to do..."><button class="btn">Send</button></form>

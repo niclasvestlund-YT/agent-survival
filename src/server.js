@@ -1,4 +1,4 @@
-import { teachSkill, saveOffer, dismissOffer, forget, skillsView, setPlan, nightView } from './world.js';
+import { teachSkill, saveOffer, dismissOffer, forget, skillsView, setPlan, nightView, build } from './world.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +64,18 @@ function mcp() {
     }),
   );
   s.registerTool('list_skills', { description: "List Bosse's skills (name, trigger, practice level), his emerging title and any pending Save-as-skill offer" }, wrap(() => skillsView(world)));
+  s.registerTool(
+    'place_structure',
+    {
+      description: 'Place a wall segment, trap or field on a tile near the cabin (x 2-12, y 9-21), or remove one. Costs 1 usage plus materials from the cabin stores.',
+      inputSchema: { type: z.enum(['wall', 'trap', 'field', 'remove']), x: z.number(), y: z.number() },
+    },
+    wrap(async (args) => {
+      let r = build(world, args);
+      save(world);
+      return r;
+    }),
+  );
   s.registerTool(
     'set_night_plan',
     {
@@ -131,6 +143,12 @@ http
           let r = await order(world, b.text);
           save(world);
           return json(res, r);
+        }
+        if (u.pathname === '/api/build' && req.method === 'POST') {
+          let b = await body(req);
+          let r = build(world, b);
+          if (!b.dry) save(world);
+          return json(res, r, r.ok || b.dry ? 200 : 400);
         }
         if (u.pathname === '/api/nightplan' && req.method === 'GET') return json(res, nightView(world));
         if (u.pathname === '/api/nightplan' && req.method === 'POST') {

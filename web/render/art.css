@@ -161,3 +161,10 @@ dialog::backdrop{background:#0a0805b0}
 #nightBox{border-bottom:2px solid #241a14;padding-bottom:6px;margin-bottom:6px;display:flex;flex-direction:column;gap:3px}
 #nightBox .warn{color:#ffb347}#nightBox .good{color:#7fd68a}#nightBox .bad{color:#f08a6a}
 #nightForm{display:flex;gap:4px;flex-wrap:wrap}#nightForm input{flex:1;min-width:140px}
+#buildBar{left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;font:13px system-ui,sans-serif;color:#f7ead0;z-index:3;max-width:min(560px,calc(100vw - 32px));flex-wrap:wrap}
+#buildBar .bb-title{font:16px Ninja,monospace;color:#ffd34d}
+#buildBar button{background:#241a14;border:1px solid #6b5636;color:#f7ead0;font:13px system-ui,sans-serif;padding:3px 9px;cursor:pointer;border-radius:2px}
+#buildBar button.on{background:#e9a23b;color:#241a14;border-color:#ffd34d}
+#buildHint{min-width:120px;font-size:12px}#buildHint.good{color:#7fd68a}#buildHint.bad{color:#f08a6a}
+@media (max-width:900px){#buildBar{bottom:96px}}
+body.building #dilemmaBanner,body.building #eventControls,body.building #quest{display:none}

@@ -4,6 +4,7 @@ import { parseOrder, report, llmSkill, llmNightPlan } from './llm.js';
 import { looksLikeNightPlan, isCancel, parseNightPlanText, validateNightPlan, describePlan } from './nightplan.js';
 import { validateSkill, parseSkillText, parseTrigger, acknowledgement, describeSkill, pathOf, MAX_SKILLS } from './skills.js';
 import { optionFor } from './dilemmas.js';
+import { placeStructure, removeStructure } from './build.js';
 import { spendUsage, usageView, lowNote, COST } from './usage.js';
 const path = 'data/world.json';
 export function load() {
@@ -221,4 +222,22 @@ export function dismissOffer(w) {
 }
 export function forget(w, id) {
   return { ok: forgetSkill(w, id) };
+}
+
+// ---------- building ----------
+/** body: {type:'wall'|'trap'|'field'|'remove', x, y, dry?}. Placing costs 1 usage plus materials; dry runs and removal are free. */
+export function build(w, body) {
+  ensureState(w);
+  const { type, x, y } = body || {};
+  if (type === 'remove') {
+    const r = removeStructure(w, x, y);
+    return { ...r, build: w.build, usage: usageView(w) };
+  }
+  const check = placeStructure(w, type, x, y, { dry: true });
+  if (!check.ok || body.dry) return { ...check, build: w.build, usage: usageView(w) };
+  const limited = spendUsage(w, COST.build, 'building');
+  if (limited) return { ok: false, reason: limited.message, usage: limited.usage, build: w.build };
+  const r = placeStructure(w, type, x, y);
+  w.choices.push({ tick: w.tick, type: 'build', what: `${type} at ${r.x},${r.y}` });
+  return { ...r, message: `${type[0].toUpperCase() + type.slice(1)} placed.` + lowNote(w), build: w.build, usage: usageView(w) };
 }

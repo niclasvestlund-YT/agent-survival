@@ -5,6 +5,7 @@ import { Renderer, loadImages, castOf } from './renderer.js';
 import { AudioWorld } from './audio.js';
 import { Juice } from './juice.js';
 import { initSkills, renderSkills } from './skills.js';
+import { initBuild, buildObjects } from './build.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -13,6 +14,7 @@ const img = await loadImages(A);
 await document.fonts.load('16px Ninja').catch(() => {});
 const map = buildMap();
 const R = new Renderer($('#view'), img, map);
+window.__R = R; // for scripted screenshots/tests
 const audio = new AudioWorld('/render/assets/audio/');
 const juice = new Juice();
 audio.installUnlock(document);
@@ -199,6 +201,7 @@ const RING = (() => {
 function dynamicObjects(t) {
   const out = [];
   if (!world) return out;
+  out.push(...buildObjects(world));
   const c = world.cabin || {},
     st = c.storage || {};
   const walls = Math.max(0, Math.min(5, c.walls || 0)),
@@ -775,6 +778,7 @@ $('#reportBtn').onclick = () => showReport(true);
 
 await refresh();
 initSkills(() => refresh());
+initBuild({ view: $('#view'), R, getWorld: () => world, onChange: () => refresh() });
 setInterval(refresh, 2000);
 if (params.get('demo') === 'away') showReport(true);
 else if (!params.get('demo')) showReport(false);

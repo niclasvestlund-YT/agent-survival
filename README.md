@@ -50,6 +50,14 @@ Write a standing plan in plain words: *"guard north side, flee if Grim brings 3+
 - Temperament bends the plan: afraid of Grim, he bolts one raider earlier while Grim holds a grudge.
 - The morning report always says plainly **"Your plan held: ..."** or **"Plan broke because ..."**.
 
+## Build near the cabin
+
+Pick **Wall**, **Trap** or **Field** in the Build bar and click a tile within 6 tiles of the cabin (hover shows a green or red ghost with the reason). Placing is instant and costs 1 usage plus materials from the stores (wall 2 wood, trap 2 wood + 1 stone, field 2 wood; `POST /api/build` or MCP `place_structure`).
+
+- Walls block movement in the A* grid (Bosse and the NPCs path around them) and you can never wall the cabin in. On the raid side, 2+ wall segments can turn a raid back, and a raid smashes one segment.
+- A trap on the side the raid comes from catches the raiders once (75%), then is spent.
+- A field matures in 12 hours, then yields 2 food each dawn (the report says why).
+
 ## Run it
 
 Requires Node 24.
@@ -76,7 +84,7 @@ State persists in `data/world.json` (untracked). Delete it to reset. The server 
 
 ## Connect an AI over MCP
 
-Tools: `status`, `give_order(text)`, `look_around`, `read_report`, `list_skills`, `teach_skill(text | skill)`, `set_night_plan(text)`.
+Tools: `status`, `give_order(text)`, `look_around`, `read_report`, `list_skills`, `teach_skill(text | skill)`, `set_night_plan(text)`, `place_structure(type, x, y)`.
 
 ### Usage (Bosse's brain power)
 
