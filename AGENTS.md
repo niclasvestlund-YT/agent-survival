@@ -16,6 +16,7 @@ src/mcp-stdio.js  stdio MCP server that proxies the HTTP API
 web/art.html + web/render/*   the renderer (pixel art, camera, lighting, HUD, audio, juice) -> served at /
 src/path.js       A* pathfinding on the solid-tile grid (web/render/map.js) used by sim movement
 src/dilemmas.js   daily dilemma library
+src/skills.js     skill validation, plain-words parser, titles (pure; rules stay in sim.js)
 src/i18n.js       string table (English is the only shipped language)
 playtest/         5-seed playtest critic, METRICS.md, ROADMAP.md
 web/render/map.js static layout of the world; MUST mirror regions/POIs in src/sim.js (keep in sync)

@@ -2,6 +2,7 @@ import { t as translate } from './i18n.js';
 import { pickDilemma, optionFor, definition } from './dilemmas.js';
 // The only module that mutates game state. All randomness comes from state.rng.
 import { worldGrid, findPath } from './path.js';
+import { levelFor, successChance, triggerHolds, describeTrigger, computeTitle, validateSkill } from './skills.js';
 export const regions = {
   cabin: [7, 16],
   forest: [7, 6],
@@ -140,6 +141,7 @@ const actionLabels = {
   upgrade_cabin: 'Upgrading the cabin',
   craft_axe: 'Crafting an axe',
   hide: 'Hiding',
+  steal_from: 'Stealing',
 };
 export const regionNamesSv = {
   cabin: 'Cabin',
@@ -167,6 +169,7 @@ const durations = {
   repair_wall: 3,
   upgrade_cabin: 4,
   pay_tribute: 1,
+  steal_from: 2,
 };
 const where = {
   chop_wood: 'forest',
@@ -230,7 +233,7 @@ function start(w, a, step) {
     step = route(a, target);
   }
   if (
-    ['trade_with', 'talk_to'].includes(step.type) &&
+    ['trade_with', 'talk_to', 'steal_from'].includes(step.type) &&
     a.rules.avoid.some((n) => n.toLowerCase() === step.npc?.toLowerCase())
   ) {
     log(w, a.name, `avoided ${step.npc}`, a);
@@ -240,7 +243,7 @@ function start(w, a, step) {
     log(w, a.name, 'walls are already at maximum level', a);
     return;
   }
-  if (['trade_with', 'talk_to'].includes(step.type)) {
+  if (['trade_with', 'talk_to', 'steal_from'].includes(step.type)) {
     let npc = w.actors.find((x) => x.name.toLowerCase() === step.npc?.toLowerCase());
     if (!npc) {
       log(w, a.name, 'could not find that person', a);
@@ -415,6 +418,15 @@ function complete(w, a, s) {
           sv: 'Viktor took an extra item because the debt was left unresolved.',
         });
       }
+      if (n.name === 'Viktor' && w.rep.notoriety >= 2 && i[s.give] > 1) {
+        i[s.give]--;
+        n.inventory[s.give]++;
+        log(w, 'Viktor', 'demanded a surcharge from Bosse', n, {
+          kind: 'consequence',
+          because: { what: 'Bosse has been stealing and Viktor no longer trusts him' },
+          text: 'Viktor demanded a surcharge because Bosse has been stealing and he no longer trusts him.',
+        });
+      }
       if (i[s.give] > 0 && n.inventory[s.want] > 0) {
         i[s.give]--;
         n.inventory[s.give]++;
@@ -439,6 +451,61 @@ function complete(w, a, s) {
         return;
       }
       break;
+    case 'steal_from': {
+      const sk = s.skillId && skillById(w, s.skillId);
+      const lv = levelFor(sk?.uses || 0) || 1;
+      if (!n || dist(a, n) > 2) {
+        log(w, a.name, `steal failed: ${s.npc} moved away`, a);
+        return;
+      }
+      const witnesses = w.actors.filter((x) => x !== a && x !== n && dist(x, a) <= 4).length;
+      const chance = Math.max(0.1, 0.3 + 0.1 * lv - 0.15 * witnesses + (w.miraTeam ? 0.1 : 0));
+      const loot = ['food', 'fish', 'scrap', 'wood', 'stone'].find((k) => n.inventory[k] > 0);
+      const cause = s.cause || 'you ordered it';
+      w.rep.notoriety += 0.5;
+      if (!loot) {
+        log(w, a.name, `found nothing worth taking from ${n.name}`, a, {
+          kind: 'consequence',
+          because: { what: `${n.name} was carrying nothing` },
+          text: `Bosse found nothing worth taking from ${n.name}.`,
+        });
+        return;
+      }
+      if (rand(w) < chance) {
+        const take = Math.min(2, n.inventory[loot]);
+        n.inventory[loot] -= take;
+        i[loot] += take;
+        n.suspicion = (n.suspicion || 0) + 1;
+        w.rep.notoriety += 1;
+        w.choices.push({ tick: w.tick, type: 'steal', what: `stole ${take} ${loot} from ${n.name}` });
+        log(w, a.name, `stole ${take} ${loot} from ${n.name}`, a, {
+          kind: 'theft',
+          because: { what: `${cause}; the pick succeeded (${Math.round(chance * 100)}% chance)` },
+          text: `Bosse stole ${take} ${loot} from ${n.name} because ${cause}.`,
+        });
+      } else {
+        a.hp = Math.max(1, a.hp - 8);
+        n.suspicion = (n.suspicion || 0) + 3;
+        w.rep.notoriety += 2;
+        let extra = '';
+        if (n.name === 'Grim') {
+          w.grudge++;
+          w.grudgeOrigin = { what: 'Bosse tried to rob him' };
+          extra = ' Grim now holds a grudge.';
+        }
+        if (n.name === 'Sten' && n.ally) {
+          n.ally = false;
+          extra = ' Sten is no longer your ally.';
+        }
+        w.choices.push({ tick: w.tick, type: 'steal', what: `caught stealing from ${n.name}` });
+        log(w, a.name, `was caught stealing from ${n.name}`, a, {
+          kind: 'theft',
+          because: { what: `${cause}; only a ${Math.round(chance * 100)}% chance${witnesses ? ', with witnesses nearby' : ''}` },
+          text: `Bosse was caught stealing from ${n.name} and took a beating because ${cause}.${extra}`,
+        });
+      }
+      break;
+    }
     case 'talk_to':
       if (n) {
         if (n.name === 'Sten') kindness(w, n, 'talk');
@@ -541,6 +608,15 @@ export function ensureState(w) {
     status: 'waiting',
   };
   w.choices ||= [];
+  w.skills ||= [];
+  w.rep ||= { notoriety: 0 };
+  w.title ||= { path: null, title: null };
+  w.skillOffer ??= null;
+  w.orderStamps ||= [];
+  for (const sk of w.skills) {
+    sk.level = levelFor(sk.uses || 0) || 1;
+    sk.triggerText = describeTrigger(sk.trigger);
+  }
   if (w.thread === undefined) w.thread = null;
   w.regionNames = w.regionNamesSv = regionNamesSv;
   w.goal.arrivesClock = clock(w.goal.arrivesTick);
@@ -561,6 +637,168 @@ function updateGoal(w) {
   if (g.next) {
     g.next.have = { food: foodRaw, firewood: b.wood + c.wood, wallLevel: w.cabin.walls };
     w.nextGoal = g.next;
+  }
+}
+// ---------- skills runtime (data lives in w.skills; validation in skills.js) ----------
+const skillById = (w, id) => (w.skills || []).find((s) => s.id === id);
+const GATHER = new Set(['chop_wood', 'mine_stone', 'fish', 'scavenge', 'build_wall', 'repair_wall', 'craft_axe']);
+const resTotals = (w, a) => {
+  const t = {};
+  for (const k of ['wood', 'stone', 'food', 'fish', 'scrap']) t[k] = a.inventory[k] + w.cabin.storage[k];
+  return t;
+};
+function skillSteps(w, a, sk, cause) {
+  sk.run = { id: (w.nextRunId = (w.nextRunId || 0) + 1), fails: 0, start: resTotals(w, a), tick: w.tick };
+  sk.lastTick = w.tick;
+  return sk.steps.map((s, i) => ({ ...s, skillId: sk.id, skillName: sk.name, cause, last: i === sk.steps.length - 1 }));
+}
+function chooseSkill(w, a) {
+  const isNight = night(w.tick);
+  for (const sk of w.skills || []) {
+    if (!sk.trigger.length) continue;
+    if (sk.lastTick !== undefined && w.tick - sk.lastTick < sk.cooldown) continue;
+    if (!triggerHolds(sk.trigger, w, a, isNight)) continue;
+    const east = sk.steps.some(
+      (s) => ['mountain', 'town'].includes(s.region) || ['mine_stone', 'scavenge'].includes(s.type),
+    );
+    if (w.grudge > 0 && east) {
+      if (w.tick - (sk.fearTick ?? -999) > 36) {
+        sk.fearTick = w.tick;
+        log(w, 'Bosse', `skipped skill ${sk.name}`, a, {
+          kind: 'trait',
+          because: { what: 'afraid_of_grim: Grim holds a grudge and the skill goes east' },
+          text: `Bosse skipped "${sk.name}" because he is afraid of Grim while the grudge lasts.`,
+        });
+      }
+      continue;
+    }
+    if (!sk.uses && !sk.grumbled) {
+      sk.grumbled = true;
+      sk.lastTick = w.tick - sk.cooldown + 3;
+      log(w, 'Bosse', `grumbled about new skill ${sk.name}`, a, {
+        kind: 'trait',
+        because: { what: 'stubborn: he distrusts new skills until he has tried them once' },
+        text: `Bosse grumbled about the new "${sk.name}" skill, but will try it next time because he is stubborn.`,
+      });
+      continue;
+    }
+    const steps = skillSteps(w, a, sk, `"${sk.name}" fired: ${describeTrigger(sk.trigger)}`);
+    const first = steps.shift();
+    a.plan.push(...steps);
+    return first;
+  }
+  return null;
+}
+/** Player orders a skill by name ("use Lake fishing"). Counts as an order. */
+export function useSkillNow(w, query) {
+  ensureState(w);
+  const q = String(query || '').toLowerCase().trim();
+  const sk = w.skills.find((s) => s.name.toLowerCase() === q) || w.skills.find((s) => q && s.name.toLowerCase().includes(q));
+  if (!sk) return { ok: false, message: `Bosse does not know a skill called "${query}".` };
+  const b = w.actors[0];
+  if (new Set(b.plan.map((s) => s.orderId).filter(Boolean)).size >= 3)
+    return { ok: false, message: 'Three pending orders already queued.' };
+  const orderId = (w.nextOrderId = (w.nextOrderId || 0) + 1);
+  const steps = skillSteps(w, b, sk, 'you told him to use it');
+  b.plan.push(...steps.map((s) => ({ ...s, orderId })));
+  w.choices.push({ tick: w.tick, type: 'order', id: orderId, what: `use skill ${sk.name}`, plan: steps });
+  return { ok: true, message: `Using ${sk.name}.`, plan: steps, skill: sk.name };
+}
+export function addSkill(w, validated, source = 'written') {
+  ensureState(w);
+  if (validated.replaces) {
+    const old = skillById(w, validated.replaces);
+    Object.assign(old, validated.skill, { run: null });
+    return old;
+  }
+  const sk = {
+    id: 'sk' + (w.nextSkillId = (w.nextSkillId || 0) + 1),
+    ...validated.skill,
+    uses: 0,
+    level: 1,
+    source,
+    taughtTick: w.tick,
+  };
+  w.skills.push(sk);
+  updateTitle(w);
+  return sk;
+}
+export function forgetSkill(w, id) {
+  const before = (w.skills || []).length;
+  w.skills = (w.skills || []).filter((s) => s.id !== id && s.name.toLowerCase() !== String(id).toLowerCase());
+  updateTitle(w);
+  return before !== w.skills.length;
+}
+function updateTitle(w) {
+  const t = computeTitle(w.skills);
+  const prev = w.title?.path;
+  w.title = { path: t.path, title: t.title, score: t.score };
+  const b = w.actors[0];
+  if (t.path && t.path !== prev) {
+    log(w, 'Bosse', `became known as ${t.title}`, b, {
+      kind: 'consequence',
+      because: { what: 'he keeps using the skills you taught him' },
+      text: `${t.title} is how people now describe Bosse, because he keeps using the skills you taught him.`,
+    });
+  }
+  if (t.path === 'thief' && !w.miraTeam) {
+    w.miraTeam = true;
+    const mira = w.actors.find((a) => a.name === 'Mira');
+    b.inventory.scrap = Math.min(10, b.inventory.scrap + 2);
+    log(w, 'Mira', 'offered to team up with Bosse', mira, {
+      kind: 'consequence',
+      because: { what: 'Bosse now has the reputation of a thief' },
+      text: 'Mira offered to team up and handed Bosse 2 scrap because he now has the reputation of a thief.',
+    });
+  }
+}
+function completeStep(w, a, s) {
+  const sk = s.skillId && skillById(w, s.skillId);
+  if (!sk || !sk.run) return complete(w, a, s);
+  if (GATHER.has(s.type)) {
+    const lv = levelFor(sk.uses || 0) || 1;
+    const p = successChance(lv);
+    if (rand(w) >= p) {
+      sk.run.fails++;
+      const why = `practice level ${lv} is only ${Math.round(p * 100)}% reliable`;
+      sk.run.failWhy = why;
+      log(w, a.name, `${sk.name}: ${s.type.replaceAll('_', ' ')} failed`, a, {
+        kind: 'skillfail',
+        because: { what: why },
+        text: `Bosse fumbled ${s.type.replaceAll('_', ' ')} during "${sk.name}" because ${why}.`,
+      });
+    } else complete(w, a, s);
+  } else complete(w, a, s);
+  finishSkillRun(w, a, s);
+}
+function finishSkillRun(w, a, s) {
+  const sk = s.skillId && skillById(w, s.skillId);
+  if (!sk || !sk.run) return;
+  if (s.last) {
+    const now = resTotals(w, a);
+    const gain = {};
+    for (const k in now) if (now[k] > sk.run.start[k]) gain[k] = now[k] - sk.run.start[k];
+    const before = levelFor(sk.uses || 0) || 1;
+    sk.uses = (sk.uses || 0) + 1;
+    sk.level = levelFor(sk.uses) || 1;
+    log(w, 'Bosse', `finished skill ${sk.name}`, a, {
+      kind: 'skill',
+      skillId: sk.id,
+      skillName: sk.name,
+      runGain: gain,
+      runFails: sk.run.fails,
+      runFailWhy: sk.run.failWhy,
+      because: { what: s.cause || 'it was triggered' },
+      text: `Used ${sk.name}${Object.keys(gain).length ? ': ' + Object.entries(gain).map(([k, v]) => `+${v} ${k}`).join(', ') : ''}`,
+    });
+    if (sk.level > before)
+      log(w, 'Bosse', `${sk.name} reached level ${sk.level}`, a, {
+        kind: 'consequence',
+        because: { what: `he has used it ${sk.uses} times` },
+        text: `Bosse's "${sk.name}" reached practice level ${sk.level} because he has used it ${sk.uses} times.`,
+      });
+    sk.run = null;
+    updateTitle(w);
   }
 }
 export function tick(w, count = 1) {
@@ -707,7 +945,9 @@ export function tick(w, count = 1) {
           log(w, a.name, 'postponed orders to survive', a);
           next = routine(w, a);
         }
-        start(w, a, next || routine(w, a));
+        let first = next || routine(w, a);
+        if (!next && a.name === 'Bosse' && !['eat', 'sleep'].includes(first.type)) first = chooseSkill(w, a) || first;
+        start(w, a, first);
       }
       let s = a.action;
       if (s) s.label = s.labelSv = actionLabels[s.type] || s.type;
@@ -717,16 +957,23 @@ export function tick(w, count = 1) {
         if (s.remaining <= 0) {
           a.action = null;
           log(w, a.name, `arrived at ${s.region || s.npc}`, a);
+          finishSkillRun(w, a, s);
         }
       } else if (--s.remaining <= 0) {
         a.action = null;
-        complete(w, a, s);
+        completeStep(w, a, s);
       }
     }
     // Raiders travel through the world and resolve their attack only on arrival.
     if (w.tick % 144 === 120) {
       let grim = w.actors.find((a) => a.name === 'Grim');
-      if (w.grudge > 0 || rand(w) < 0.6) {
+      if (w.title?.path === 'thief' && w.rep.notoriety >= 3 && w.grudge === 0 && rand(w) < 0.5) {
+        log(w, 'Grim', 'held back from raiding the cabin', grim, {
+          kind: 'consequence',
+          because: { what: 'he respects Bosse the Thief' },
+          text: 'Grim held back from raiding because he respects Bosse the Thief.',
+        });
+      } else if (w.grudge > 0 || rand(w) < 0.6) {
         grim.raiding = true;
         grim.action = null;
         grim.plan = [];
@@ -785,6 +1032,7 @@ export function tick(w, count = 1) {
           : `${raider.name} reached the cabin and took ${Object.keys(losses).length ? '1 ' + Object.keys(losses)[0] : 'nothing'} because it was unguarded.`,
       });
     }
+    if (w.tick % 288 === 0 && w.rep.notoriety > 0) w.rep.notoriety = Math.max(0, w.rep.notoriety - 1);
     updateGoal(w);
     let g = w.goal;
     for (const [key, met] of [

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
-import { createWorld, tick, queueOrder, ensureState, clock } from './sim.js';
-import { parseOrder, report } from './llm.js';
+import { createWorld, tick, queueOrder, ensureState, clock, addSkill, forgetSkill, useSkillNow } from './sim.js';
+import { parseOrder, report, llmSkill } from './llm.js';
+import { validateSkill, parseSkillText, parseTrigger, acknowledgement, describeSkill, pathOf, MAX_SKILLS } from './skills.js';
 import { optionFor } from './dilemmas.js';
 const path = 'data/world.json';
 export function load() {
@@ -22,7 +23,43 @@ const phrases = {
   walk_to:'walk', eat:'eat', repair_wall:'repair the wall', upgrade_cabin:'upgrade the cabin',
   craft_axe:'craft an axe', hide:'hide',
 };
+// One shared action budget: orders, skill teaching and MCP calls all spend from it, so an
+// AI advisor never gets more actions than a human player (max 8 per in-game hour).
+export function spendAction(w) {
+  ensureState(w);
+  w.orderStamps = w.orderStamps.filter((t) => w.tick - t < 6);
+  if (w.orderStamps.length >= 8)
+    return { ok: false, message: 'Too many commands this hour. Give Bosse time to act (shared by orders, skills and MCP).' };
+  w.orderStamps.push(w.tick);
+  return null;
+}
 export async function order(w, text) {
+  const limited = spendAction(w);
+  if (limited) return { ...limited, plan: [], reply: limited.message };
+  const use = text.trim().match(/^(?:use|do|run|practice|try)(?: the)?(?: skill)?\s+(.{2,40})$/i);
+  if (use && w.skills?.some((s) => s.name.toLowerCase().includes(use[1].trim().toLowerCase()))) {
+    const r = useSkillNow(w, use[1]);
+    return { ...r, rules: {}, source: 'skill', reply: r.ok ? `Using "${r.skill}" now.` : r.message };
+  }
+  return orderInner(w, text);
+}
+function rememberSequence(w, text, plan) {
+  if (!plan?.length) return;
+  w.orderSeq = (w.orderSeq || []).filter((e) => w.tick - e.tick <= 18);
+  w.orderSeq.push({ tick: w.tick, text, plan: plan.map(({ orderId, ...s }) => s) });
+  if (w.orderSeq.length >= 2 && !w.skillOffer) {
+    const steps = w.orderSeq.flatMap((e) => e.plan).slice(0, 12);
+    w.skillOffer = {
+      tick: w.tick,
+      expiresTick: w.tick + 36,
+      orders: w.orderSeq.map((e) => e.text),
+      steps,
+      suggestedName: `${pathOf(steps)} routine`.replace(/^./, (c) => c.toUpperCase()),
+      question: 'Save these orders as a skill?',
+    };
+  }
+}
+async function orderInner(w, text) {
   if (w.thread?.kind === 'dilemma' && optionFor(w.thread, text)) {
     const result = queueOrder(w, [], { _text: text.trim().toLowerCase() });
     return { ...result, rules: {}, source: 'dilemma', reply: result.dilemmaReply };
@@ -38,6 +75,7 @@ export async function order(w, text) {
   else if (d.some((x) => x.startsWith('greedy'))) reply += ' I am keeping the food.';
   else if (d.some((x) => x.startsWith('afraid'))) reply += ' Grim scares me; tell me again.';
   else if (steps.some((s) => s.type === 'trade_with')) reply += ' I expect a good deal.';
+  if (result.ok) rememberSequence(w, text.trim(), steps);
   return { ...parsed, ...result, reply };
 }
 export async function readReport(w) {
@@ -72,4 +110,68 @@ export function catchup(w, ms) {
     n = Math.max(0, Math.floor(ms / rate));
   if (n) tick(w, n);
   return n;
+}
+
+// ---------- skills ----------
+export const skillsView = (w) => {
+  ensureState(w);
+  return {
+    title: w.title?.title || null,
+    notoriety: w.rep.notoriety,
+    max: MAX_SKILLS,
+    offer: w.skillOffer && w.skillOffer.expiresTick > w.tick ? w.skillOffer : null,
+    skills: w.skills.map((s) => ({
+      id: s.id, name: s.name, path: s.path, level: s.level, uses: s.uses || 0,
+      when: s.triggerText, description: describeSkill(s), source: s.source,
+    })),
+  };
+};
+/** input: {text} (plain words, LLM then regex) or {skill} (structured; same validation). Counts as an action. */
+export async function teachSkill(w, input, source = 'written') {
+  ensureState(w);
+  const limited = spendAction(w);
+  if (limited) return { ok: false, errors: [limited.message], reply: limited.message };
+  let raw = input.skill || null,
+    via = 'structured';
+  if (!raw && typeof input.text === 'string') {
+    const text = input.text.slice(0, 600);
+    const l = await llmSkill(text);
+    let v = l ? validateSkill({ ...l, name: l.name || parseSkillText(text).name }, w.skills) : null;
+    if (v?.ok) {
+      raw = { ...l, name: l.name || parseSkillText(text).name };
+      via = 'llm';
+    } else {
+      raw = parseSkillText(text);
+      via = 'regex';
+    }
+  }
+  const v = validateSkill(raw, w.skills);
+  if (!v.ok) return { ok: false, errors: v.errors, via, reply: `I can't learn that: ${v.errors.join('; ')}.` };
+  const sk = addSkill(w, v, source);
+  w.choices.push({ tick: w.tick, type: 'skill', what: `taught ${sk.name}` });
+  ensureState(w);
+  return { ok: true, via, skill: sk, replaced: !!v.replaces, reply: acknowledgement(sk, !!v.replaces) };
+}
+/** Teach-by-doing: turn the pending offer (recent order sequence) into a skill. */
+export async function saveOffer(w, { name, when } = {}) {
+  ensureState(w);
+  const o = w.skillOffer;
+  if (!o) return { ok: false, errors: ['Nothing to save: give Bosse two or more orders in a row first.'] };
+  const limited = spendAction(w);
+  if (limited) return { ok: false, errors: [limited.message] };
+  const v = validateSkill({ name: name || o.suggestedName, when: parseTrigger(when || ''), steps: o.steps }, w.skills);
+  if (!v.ok) return { ok: false, errors: v.errors };
+  const sk = addSkill(w, v, 'taught-by-doing');
+  w.skillOffer = null;
+  w.orderSeq = [];
+  ensureState(w);
+  return { ok: true, skill: sk, reply: acknowledgement(sk, !!v.replaces) };
+}
+export function dismissOffer(w) {
+  w.skillOffer = null;
+  w.orderSeq = [];
+  return { ok: true };
+}
+export function forget(w, id) {
+  return { ok: forgetSkill(w, id) };
 }

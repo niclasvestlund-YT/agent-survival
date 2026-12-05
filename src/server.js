@@ -1,3 +1,4 @@
+import { teachSkill, saveOffer, dismissOffer, forget, skillsView } from './world.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,6 +61,29 @@ function mcp() {
       return r;
     }),
   );
+  s.registerTool('list_skills', { description: "List Bosse's skills (name, trigger, practice level), his emerging title and any pending Save-as-skill offer" }, wrap(() => skillsView(world)));
+  s.registerTool(
+    'teach_skill',
+    {
+      description:
+        'Teach Bosse a skill. Give plain words in `text` (e.g. "Lake fishing: when food < 3 and it is day, walk to the lake, fish x3, return") or a structured `skill`. Validated against game rules; spends the same shared action budget as orders.',
+      inputSchema: {
+        text: z.string().max(600).optional(),
+        skill: z
+          .object({
+            name: z.string().max(40),
+            when: z.array(z.object({ k: z.string(), op: z.string().optional(), v: z.union([z.number(), z.string()]) })).max(3).optional(),
+            steps: z.array(z.object({ type: z.string(), region: z.string().optional(), npc: z.string().optional(), give: z.string().optional(), want: z.string().optional(), repeat: z.number().optional(), ticks: z.number().optional() })).max(12),
+          })
+          .optional(),
+      },
+    },
+    wrap(async (args) => {
+      let r = await teachSkill(world, args, 'mcp');
+      save(world);
+      return r;
+    }),
+  );
   return s;
 }
 http
@@ -90,6 +114,30 @@ http
           if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 1000)
             return json(res, { error: 'Provide text, up to 1000 characters.' }, 400);
           let r = await order(world, b.text);
+          save(world);
+          return json(res, r);
+        }
+        if (u.pathname === '/api/skills' && req.method === 'GET') return json(res, skillsView(world));
+        if (u.pathname === '/api/skills/teach' && req.method === 'POST') {
+          let b = await body(req);
+          let r = await teachSkill(world, b, 'written');
+          save(world);
+          return json(res, r, r.ok ? 200 : 400);
+        }
+        if (u.pathname === '/api/skills/save' && req.method === 'POST') {
+          let b = await body(req);
+          let r = await saveOffer(world, b);
+          save(world);
+          return json(res, r, r.ok ? 200 : 400);
+        }
+        if (u.pathname === '/api/skills/dismiss' && req.method === 'POST') {
+          let r = dismissOffer(world);
+          save(world);
+          return json(res, r);
+        }
+        if (u.pathname === '/api/skills/forget' && req.method === 'POST') {
+          let b = await body(req);
+          let r = forget(world, String(b.id || ''));
           save(world);
           return json(res, r);
         }

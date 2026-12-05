@@ -55,7 +55,7 @@ const jobs = [
 ];
 for (const [name, sn, url, _, type, mobile] of jobs) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'final-shots-'));
-  for (const n of ['src', 'web', 'vendor', 'node_modules'])
+  for (const n of ['src', 'web', 'node_modules'])
     fs.symlinkSync(path.join(root, n), path.join(temp, n), 'dir');
   fs.mkdirSync(path.join(temp, 'data'));
   const ws = snaps[sn];

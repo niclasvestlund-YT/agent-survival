@@ -4,6 +4,7 @@ import { buildMap, T, W, H, REGIONS } from './map.js';
 import { Renderer, loadImages, castOf } from './renderer.js';
 import { AudioWorld } from './audio.js';
 import { Juice } from './juice.js';
+import { initSkills, renderSkills } from './skills.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -146,6 +147,7 @@ async function refresh() {
     lastTick = w.tick;
     observeEvents(w);
     world = w;
+    renderSkills(w);
     w.actors.forEach((a, i) => {
       let v = actors.get(a.name);
       if (!v) {
@@ -768,6 +770,7 @@ async function showReport(force) {
 $('#reportBtn').onclick = () => showReport(true);
 
 await refresh();
+initSkills(() => refresh());
 setInterval(refresh, 2000);
 if (params.get('demo') === 'away') showReport(true);
 else if (!params.get('demo')) showReport(false);

@@ -24,6 +24,23 @@ You own one little survivor, **Bosse**, in a small 2D pixel world (forest, lake,
 - **Hard spend cap:** every call is logged to `data/llm-calls.jsonl` and the total is capped at `LLM_BUDGET_USD` (default and maximum `1`). A full 3-day playtest costs well under one cent with `gpt-4o-mini`.
 - **Play through your own AI:** an MCP server (`/mcp`, or stdio) lets ChatGPT, Claude, Claude Code and others talk to Bosse, so your own subscription does the thinking.
 
+## Teach Bosse skills
+
+A skill is plain data: **name + trigger + steps from the allowed action list**. Bosse runs it on his own while you are away, bent by his temperament (stubborn: grumbles before using a brand-new skill; afraid of Grim: skips skills that go east while Grim holds a grudge).
+
+```
+Lake fishing: when food < 3 and it is day, walk to lake, fish x3, return
+Pickpocket:   walk to lake, steal from Viktor x2, return home
+```
+
+- **Teach by doing:** give Bosse two orders in a row and the HUD offers *Save these orders as a skill?*
+- **Teach in words:** type it in the Skills panel (`POST /api/skills/teach`, or MCP `teach_skill`). The LLM parses it, a regex fallback works offline, and the same validator checks every skill against the rules (unknown actions, places or people are rejected).
+- **Practice:** each use raises the practice level (1-5); low levels fail more often and every failure says *because*.
+- **Paths and title:** skills belong to paths (thief, trader, builder, angler, scavenger). A title emerges from what Bosse actually uses (`Bosse the Thief`). Stealing is risky (witnesses, catch chance, beating, Grim grudge) and builds notoriety; NPCs react: Viktor charges thieves a surcharge, Mira offers to team up, Grim may hold back from raiding.
+- **Reports:** `Used Lake fishing x2: +4 fish` (repeated uses merge into one line).
+
+Code: `src/skills.js` (validation, parsing, titles), runtime hooks in `src/sim.js`, HUD in `web/render/skills.js`, tests in `test/skills.test.js`.
+
 ## Run it
 
 Requires Node 24.
@@ -50,7 +67,9 @@ State persists in `data/world.json` (untracked). Delete it to reset. The server 
 
 ## Connect an AI over MCP
 
-Tools: `status`, `give_order(text)`, `look_around`, `read_report`.
+Tools: `status`, `give_order(text)`, `look_around`, `read_report`, `list_skills`, `teach_skill(text | skill)`.
+
+An AI advisor gets **the same action budget as a human** (orders, skill teaching and MCP calls share one cap of 8 commands per in-game hour): it can coach and author skills, never act faster than you.
 
 ```sh
 # Claude Code, with the server running locally

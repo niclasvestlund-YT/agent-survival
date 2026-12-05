@@ -1,3 +1,4 @@
+import { mergeSkillEvents } from './skills.js';
 import fs from 'node:fs';
 import { z } from 'zod';
 const file = 'data/llm-calls.jsonl';
@@ -53,6 +54,7 @@ export function totalCost() {
   }
 }
 let busy = Promise.resolve();
+const SKILL_PROMPT = `Convert a player's description of a reusable skill for the game character Bosse into JSON {"name":string,"when":[{"k":"food|wood|stone|scrap|hunger|energy|hp|walls","op":"<|>","v":number} or {"k":"time","v":"day|night"}],"steps":[{"type":..., "repeat":1-6}]}. Allowed step types: walk_to(region: cabin/forest/lake/mountain/town/meadow), chop_wood, mine_stone, fish, scavenge, build_wall, repair_wall, craft_axe, upgrade_cabin, store_items, eat, sleep, wait, guard_cabin, trade_with(npc Viktor/Mira/Grim/Sten, give fish/food/wood/stone/scrap, want same), talk_to(npc), steal_from(npc). "return"/"go home" means walk_to cabin. At most 3 conditions and 12 steps. Use only what the player said; do not invent steps. If the description cannot be expressed, return {"error":"reason"}.`;
 async function call(purpose, text) {
   if (process.env.LLM_DISABLED === '1' || !process.env.OPENAI_API_KEY) return null;
   let task = busy.then(async () => {
@@ -86,13 +88,15 @@ async function call(purpose, text) {
           body: JSON.stringify({
             model: 'gpt-4o-mini',
             response_format: { type: 'json_object' },
-            max_tokens: purpose === 'report' ? 400 : 300,
+            max_tokens: purpose === 'order' ? 300 : 450,
             temperature: purpose === 'report' ? 0.5 : 0.3,
             messages: [
               {
                 role: 'system',
                 content:
-                  purpose === 'order'
+                  purpose === 'skill'
+                    ? SKILL_PROMPT
+                    : purpose === 'order'
                     ? `Convert a game order into JSON {"plan":[{"type":..., ...}],"rules":{"avoid":[],"trust":{}}}. Allowed types: walk_to(region cabin/forest/lake/mountain/town/meadow), chop_wood, mine_stone, fish, scavenge, build_wall, store_items, eat, sleep, trade_with(npc,give,want), talk_to(npc), guard_cabin(ticks 1-72, tonight boolean), avoid(npc), hide, wait, craft_axe, repair_wall, upgrade_cabin, pay_tribute. Rules may include curfew boolean and keepFood number. Return only explicitly changed rules. Resources wood, stone, food, fish, scrap. NPCs Viktor, Mira, Grim, Sten. Use only these. Understand Swedish orders: hugg ved, bygg mur, fiska, handla med, vakta stugan, lita inte på, gå aldrig ut på natten, prata med, betala skatt. Actions automatically travel to their location. Never invent game events.`
                     : `Write JSON {"lines":[{"fact":0,"text":"..."}]} in English, one line per supplied fact, preserving its id and order. Bosse speaks in first person: gruff, friendly, short and lively. Vary phrasing; a brief harmless aside is welcome. Keep the event words, named participants and quantities in their original order, and keep the original stated reason. Use a causal phrase such as because, since, or thanks to. When the fact already contains a reason, keep that reason; otherwise use the supplied because. Do not substitute pronouns for named participants. You may add a short aside using ordinary interjections. Use only facts in that line; invent no people, objects, actions, motives, quantities or locations. Never mention coordinates, ticks or dates.`
               },
@@ -216,6 +220,10 @@ export function fallbackOrder(text) {
     plan.push({ type: 'wait' });
   return { plan, rules };
 }
+export async function llmSkill(text) {
+  const r = await call('skill', text);
+  return r && !r.error && Array.isArray(r.steps) ? r : null;
+}
 export async function parseOrder(text) {
   let result = await call('order', text),
     fallback = fallbackOrder(text);
@@ -329,7 +337,21 @@ export function validReport(text, fact) { return reportValidation(text, fact) ==
 export let reportDiagnostics = [];
 export async function report(events) {
   reportDiagnostics = [];
-  const notable = events.filter((e) => (e.text || e.sv) && e.because).slice(-4);
+  const rank = { caravan: 5, raid: 4, theft: 4, thread: 3, goal: 3, skill: 3, consequence: 3, trait: 1 };
+  const seenText = new Set();
+  const candidates = mergeSkillEvents(events).filter((e) => {
+    const t = e.text || e.sv;
+    if (!t || !e.because || e.kind === 'skillfail' || seenText.has(t)) return false;
+    seenText.add(t);
+    return true;
+  });
+  // short report: the 4 most meaningful moments, shown in time order
+  const notable = candidates
+    .map((e, i) => ({ e, i, r: rank[e.kind] ?? 2 }))
+    .sort((a, b) => b.r - a.r || b.i - a.i)
+    .slice(0, 4)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.e);
   const facts = notable.map((e, id) => ({ id, text: e.text || e.sv, because: typeof e.because === 'string' ? e.because : e.because?.text || e.because?.what || '', kind: e.kind === 'theft' || /stole|theft/i.test(e.what || '') ? 'theft' : e.kind || 'good', tick: e.tick, where: e.where }));
   const lines = facts.map((f) => ({ text: f.text, because: f.because, kind: ['raid','theft','good','thread','caravan'].includes(f.kind) ? f.kind : 'good', source: 'template', tick: f.tick, where: f.where }));
   if (!lines.length) lines.push({text: 'Things were quiet because no notable events were recorded.', because: 'no notable events were recorded', kind:'quiet', source:'template'});

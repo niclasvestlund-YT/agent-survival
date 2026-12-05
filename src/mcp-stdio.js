@@ -33,4 +33,15 @@ add('status', 'World status', '/api/state');
 add('look_around', 'Look around', '/api/look');
 add('read_report', 'Read away report', '/api/report');
 add('give_order', 'Give Bosse an order', '/api/order', { text: z.string().max(1000) });
+add('list_skills', "List Bosse's skills, title and pending save offer", '/api/skills');
+add('teach_skill', 'Teach Bosse a skill in plain words (text) or structured form; shares the order budget', '/api/skills/teach', {
+  text: z.string().max(600).optional(),
+  skill: z
+    .object({
+      name: z.string().max(40),
+      when: z.array(z.object({ k: z.string(), op: z.string().optional(), v: z.union([z.number(), z.string()]) })).max(3).optional(),
+      steps: z.array(z.object({ type: z.string(), region: z.string().optional(), npc: z.string().optional(), give: z.string().optional(), want: z.string().optional(), repeat: z.number().optional(), ticks: z.number().optional() })).max(12),
+    })
+    .optional(),
+});
 await server.connect(new StdioServerTransport());

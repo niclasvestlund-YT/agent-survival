@@ -130,3 +130,26 @@ dialog::backdrop{background:#0a0805b0}
 #quest .thread.urgent .urgent-tag,.paper .thread.urgent .urgent-tag{color:#ffb347;font-weight:normal}
 @keyframes urgentpulse{50%{filter:brightness(1.25)}}
 @media (max-width:900px){#audioCtrl{left:auto;right:8px;top:52px;border-width:8px;border-image-width:8px}#vol{width:56px}#audioHint{top:88px;font-size:16px}}
+
+/* ---- skills panel (plain readable font for long text; pixel font only for headings) ---- */
+.hero-title{font-size:15px;color:#ffd34d;margin-top:2px}
+#skills{left:12px;top:150px;width:300px;font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#f7ead0;max-height:calc(100vh - 330px);overflow:auto;z-index:2}
+#skills .skills-head{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:#ffd34d;font:18px Ninja,monospace;padding:0;cursor:pointer;text-align:left}
+#skills .skills-head small{font:12px system-ui,sans-serif;color:#cdb994}
+#skills.collapsed .skills-body{display:none}
+#skills.collapsed .chev{transform:rotate(-90deg)}
+#skills ul{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+#skills li{border-top:2px solid #241a14;padding-top:5px}
+#skills .sk-head{display:flex;justify-content:space-between;gap:6px}
+#skills .lv{position:relative;font-size:12px;color:#ffd34d;min-width:48px;text-align:right;padding-bottom:4px}
+#skills .lv i{position:absolute;left:0;bottom:0;height:3px;background:#e9a23b}
+#skills .sk-when,#skills .dim{color:#cdb994;font-size:13px}
+#skills .sk-btns{display:flex;gap:6px;margin-top:3px}
+#skills .mini{background:#241a14;border:1px solid #6b5636;color:#9fd4ff;font:12px system-ui,sans-serif;padding:2px 8px;cursor:pointer;border-radius:2px}
+#skills .mini:hover{color:#fff}
+#skillOffer{background:#3a2a14;border:2px solid #e9a23b;padding:6px;margin:6px 0;display:flex;flex-direction:column;gap:4px}
+#skills input,#skills textarea{font:13px system-ui,sans-serif;width:100%;box-sizing:border-box;background:#fff8e6;color:#241a14;border:2px solid #6b5636;padding:3px 5px}
+#teachForm{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+#skillMsg{margin-top:4px;font-size:13px}
+#skillMsg.good{color:#7fd68a}#skillMsg.bad{color:#f08a6a}
+@media (max-width:900px){#skills{top:auto;bottom:8px;left:8px;width:calc(100vw - 16px);max-height:45vh}}

@@ -6,7 +6,7 @@
 
 <section id="hero" class="panel">
   <button id="face" class="face" title="Follow Bosse"><img src="/render/assets/chars/Hunter_face.png" alt=""></button>
-  <div class="who"><div class="name">BOSSE</div><div id="temper" class="temper"></div>
+  <div class="who"><div class="name">BOSSE</div><div id="temper" class="temper"></div><div id="heroTitle" class="hero-title" hidden></div>
     <div id="hearts" class="hearts"></div>
     <div class="meter"><img src="/render/assets/icons/Meat.png" alt="" title="Food"><span class="track"><i id="foodBar"></i></span></div>
     <div class="meter"><img src="/render/assets/icons/Moon.png" alt="" title="Energy"><span class="track energy"><i id="energyBar"></i></span></div>
@@ -21,6 +21,16 @@
 <div id="dilemmaBanner" class="panel" hidden></div>
 <section id="quest" class="panel" hidden></section>
 
+<section id="skills" class="panel collapsed">
+  <button id="skillsToggle" type="button" class="skills-head"><span>Skills <small id="skillCount">0/8</small></span><span class="chev">▾</span></button>
+  <div class="skills-body">
+    <div id="skillTitle"></div>
+    <div id="skillOffer" hidden></div>
+    <ul id="skillList"></ul>
+    <form id="teachForm"><textarea id="teachText" rows="2" maxlength="600" placeholder="Teach Bosse a skill in plain words, e.g. Lake fishing: when food &lt; 3 and it is day, walk to the lake, fish x3, return"></textarea><button class="btn" type="submit">Teach</button></form>
+    <div id="skillMsg" role="status"></div>
+  </div>
+</section>
 <section id="chat" class="panel">
   <div id="log"></div>
   <form id="say"><input id="words" autocomplete="off" maxlength="1000" placeholder="Tell Bosse what to do..."><button class="btn">Send</button></form>
