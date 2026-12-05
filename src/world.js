@@ -3,6 +3,7 @@ import { createWorld, tick, queueOrder, ensureState, clock, addSkill, forgetSkil
 import { parseOrder, report, llmSkill } from './llm.js';
 import { validateSkill, parseSkillText, parseTrigger, acknowledgement, describeSkill, pathOf, MAX_SKILLS } from './skills.js';
 import { optionFor } from './dilemmas.js';
+import { spendUsage, usageView, lowNote, COST } from './usage.js';
 const path = 'data/world.json';
 export function load() {
   fs.mkdirSync('data', { recursive: true });
@@ -23,25 +24,26 @@ const phrases = {
   walk_to:'walk', eat:'eat', repair_wall:'repair the wall', upgrade_cabin:'upgrade the cabin',
   craft_axe:'craft an axe', hide:'hide',
 };
-// One shared action budget: orders, skill teaching and MCP calls all spend from it, so an
-// AI advisor never gets more actions than a human player (max 8 per in-game hour).
-export function spendAction(w) {
-  ensureState(w);
-  w.orderStamps = w.orderStamps.filter((t) => w.tick - t < 6);
-  if (w.orderStamps.length >= 8)
-    return { ok: false, message: 'Too many commands this hour. Give Bosse time to act (shared by orders, skills and MCP).' };
-  w.orderStamps.push(w.tick);
-  return null;
-}
+export const spendAction = (w, cost = 1, what = 'command') => spendUsage(w, cost, what);
 export async function order(w, text) {
-  const limited = spendAction(w);
+  const free = w.thread?.kind === 'dilemma' && optionFor(w.thread, text); // answering a dilemma is always possible
+  const limited = free ? null : spendUsage(w, COST.order, 'an order');
   if (limited) return { ...limited, plan: [], reply: limited.message };
   const use = text.trim().match(/^(?:use|do|run|practice|try)(?: the)?(?: skill)?\s+(.{2,40})$/i);
   if (use && w.skills?.some((s) => s.name.toLowerCase().includes(use[1].trim().toLowerCase()))) {
     const r = useSkillNow(w, use[1]);
-    return { ...r, rules: {}, source: 'skill', reply: r.ok ? `Using "${r.skill}" now.` : r.message };
+    if (!r.ok) refund(w, free ? 0 : COST.use_skill);
+    return { ...r, rules: {}, source: 'skill', usage: usageView(w), reply: (r.ok ? `Using "${r.skill}" now.` : r.message) + (r.ok ? lowNote(w) : '') };
   }
-  return orderInner(w, text);
+  const res = await orderInner(w, text);
+  if (res.ok === false) refund(w, free ? 0 : COST.order);
+  return { ...res, usage: usageView(w), reply: res.reply ? res.reply + lowNote(w) : res.reply };
+}
+function refund(w, n) {
+  if (n && w.usage) {
+    w.usage.left = Math.min(w.usage.max, w.usage.left + n);
+    w.usage.spent = Math.max(0, w.usage.spent - n);
+  }
 }
 function rememberSequence(w, text, plan) {
   if (!plan?.length) return;
@@ -117,6 +119,7 @@ export const skillsView = (w) => {
   ensureState(w);
   return {
     title: w.title?.title || null,
+    usage: usageView(w),
     notoriety: w.rep.notoriety,
     max: MAX_SKILLS,
     offer: w.skillOffer && w.skillOffer.expiresTick > w.tick ? w.skillOffer : null,
@@ -129,8 +132,6 @@ export const skillsView = (w) => {
 /** input: {text} (plain words, LLM then regex) or {skill} (structured; same validation). Counts as an action. */
 export async function teachSkill(w, input, source = 'written') {
   ensureState(w);
-  const limited = spendAction(w);
-  if (limited) return { ok: false, errors: [limited.message], reply: limited.message };
   let raw = input.skill || null,
     via = 'structured';
   if (!raw && typeof input.text === 'string') {
@@ -147,25 +148,27 @@ export async function teachSkill(w, input, source = 'written') {
   }
   const v = validateSkill(raw, w.skills);
   if (!v.ok) return { ok: false, errors: v.errors, via, reply: `I can't learn that: ${v.errors.join('; ')}.` };
+  const limited = spendUsage(w, COST.teach_skill, 'teaching a skill');
+  if (limited) return { ok: false, errors: [limited.message], usage: limited.usage, reply: limited.message };
   const sk = addSkill(w, v, source);
   w.choices.push({ tick: w.tick, type: 'skill', what: `taught ${sk.name}` });
   ensureState(w);
-  return { ok: true, via, skill: sk, replaced: !!v.replaces, reply: acknowledgement(sk, !!v.replaces) };
+  return { ok: true, via, skill: sk, replaced: !!v.replaces, usage: usageView(w), reply: acknowledgement(sk, !!v.replaces) + ` (cost ${COST.teach_skill} usage; it runs free from now on)` + lowNote(w) };
 }
 /** Teach-by-doing: turn the pending offer (recent order sequence) into a skill. */
 export async function saveOffer(w, { name, when } = {}) {
   ensureState(w);
   const o = w.skillOffer;
   if (!o) return { ok: false, errors: ['Nothing to save: give Bosse two or more orders in a row first.'] };
-  const limited = spendAction(w);
-  if (limited) return { ok: false, errors: [limited.message] };
   const v = validateSkill({ name: name || o.suggestedName, when: parseTrigger(when || ''), steps: o.steps }, w.skills);
   if (!v.ok) return { ok: false, errors: v.errors };
+  const limited = spendUsage(w, COST.save_offer, 'saving a skill');
+  if (limited) return { ok: false, errors: [limited.message], usage: limited.usage };
   const sk = addSkill(w, v, 'taught-by-doing');
   w.skillOffer = null;
   w.orderSeq = [];
   ensureState(w);
-  return { ok: true, skill: sk, reply: acknowledgement(sk, !!v.replaces) };
+  return { ok: true, skill: sk, usage: usageView(w), reply: acknowledgement(sk, !!v.replaces) + ` (cost ${COST.save_offer} usage)` };
 }
 export function dismissOffer(w) {
   w.skillOffer = null;

@@ -69,7 +69,9 @@ State persists in `data/world.json` (untracked). Delete it to reset. The server 
 
 Tools: `status`, `give_order(text)`, `look_around`, `read_report`, `list_skills`, `teach_skill(text | skill)`.
 
-An AI advisor gets **the same action budget as a human** (orders, skill teaching and MCP calls share one cap of 8 commands per in-game hour): it can coach and author skills, never act faster than you.
+### Usage (Bosse's brain power)
+
+Everything you tell Bosse draws from one **Usage** pool (24 per in-game day, shown in the HUD, refilled at midnight), just like an AI agent's quota. An order costs 1, using a skill 1, saving a skill 2, teaching a skill or setting a night plan 3. Skills and plans cost more up front but then run for free, so smart standing instructions beat many micro-orders. Answering a dilemma is always free. MCP calls draw from the same pool, so your own AI is an advisor and skill author, never a source of extra actions. When it runs low, Bosse says so ("I'm running low on usage: 2 commands left tonight"). The physical stakes (food, wood, winter) stay separate. `status` and `look_around` report the current usage.
 
 ```sh
 # Claude Code, with the server running locally

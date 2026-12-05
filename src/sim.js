@@ -2,6 +2,7 @@ import { t as translate } from './i18n.js';
 import { pickDilemma, optionFor, definition } from './dilemmas.js';
 // The only module that mutates game state. All randomness comes from state.rng.
 import { worldGrid, findPath } from './path.js';
+import { refreshUsage } from './usage.js';
 import { levelFor, successChance, triggerHolds, describeTrigger, computeTitle, validateSkill } from './skills.js';
 export const regions = {
   cabin: [7, 16],
@@ -612,7 +613,7 @@ export function ensureState(w) {
   w.rep ||= { notoriety: 0 };
   w.title ||= { path: null, title: null };
   w.skillOffer ??= null;
-  w.orderStamps ||= [];
+  refreshUsage(w);
   for (const sk of w.skills) {
     sk.level = levelFor(sk.uses || 0) || 1;
     sk.triggerText = describeTrigger(sk.trigger);
@@ -1032,6 +1033,7 @@ export function tick(w, count = 1) {
           : `${raider.name} reached the cabin and took ${Object.keys(losses).length ? '1 ' + Object.keys(losses)[0] : 'nothing'} because it was unguarded.`,
       });
     }
+    refreshUsage(w);
     if (w.tick % 288 === 0 && w.rep.notoriety > 0) w.rep.notoriety = Math.max(0, w.rep.notoriety - 1);
     updateGoal(w);
     let g = w.goal;

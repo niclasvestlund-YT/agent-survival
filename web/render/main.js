@@ -569,6 +569,10 @@ function hud() {
     c = w.cabin || {},
     st = c.storage || {},
     cap = c.chest ? 30 : 20;
+  const us = w.usage || { left: 0, max: 24 };
+  $('#usageBar').style.width = Math.round((100 * us.left) / us.max) + '%';
+  $('#usageNum').textContent = `${us.left}/${us.max}`;
+  $('#usageMeter').classList.toggle('low', us.left <= 3);
   $('#temper').textContent = w.temperament?.text || 'Stubborn survivor';
   const hp = Math.max(0, Math.min(100, b.hp ?? 100));
   let hearts = '';

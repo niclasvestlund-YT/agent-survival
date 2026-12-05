@@ -7,6 +7,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import { load, save, order, readReport, catchup } from './world.js';
 import { tick, clock } from './sim.js';
+import { usageView } from './usage.js';
 import { guard } from './auth.js';
 let world = load();
 catchup(world, Date.now() - (world.lastSeen || Date.now()));
@@ -22,6 +23,7 @@ const json = (res, x, status = 200) => {
 };
 const look = () => ({
   time: clock(world.tick),
+  usage: usageView(world),
   actors: world.actors.map(({ name, x, y, action }) => ({ name, x, y, action })),
   cabin: world.cabin,
   events: world.events.slice(-12),
@@ -39,8 +41,8 @@ function mcp() {
     wrap = (fn) => async (args) => ({ content: [{ type: 'text', text: JSON.stringify(await fn(args)) }] });
   s.registerTool(
     'status',
-    { description: 'World status' },
-    wrap(() => world),
+    { description: "World status, including Bosse's usage (shared brain-power pool: orders cost 1, teaching a skill 3, a night plan 3; refills at midnight)" },
+    wrap(() => ({ ...world, usageStatus: usageView(world) })),
   );
   s.registerTool('look_around', { description: 'Look around' }, wrap(look));
   s.registerTool(

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 process.env.LLM_DISABLED = '1';
 const { createWorld, tick, ensureState, addSkill, useSkillNow } = await import('../src/sim.js');
-const { teachSkill, spendAction, order, skillsView } = await import('../src/world.js');
+const { teachSkill, order, skillsView } = await import('../src/world.js');
 const S = await import('../src/skills.js');
 
 const fresh = (seed = 5) => ensureState(createWorld(seed));
@@ -58,14 +58,30 @@ test('steal skill: risk, notoriety, emerging title, NPC reactions', async () => 
   assert.equal(w.title.title, 'Bosse the Thief');
   assert.ok(w.events.some((e) => /offered to team up/.test(e.what)), 'Mira reacts');
 });
-test('skills and orders share one action budget (MCP gets no extra actions)', async () => {
+test('usage: orders, skills and MCP share one pool; skills cost more but run free; refills at midnight', async () => {
   const w = fresh();
-  let ok = 0;
-  for (let i = 0; i < 12; i++) if (!spendAction(w)) ok++;
-  assert.equal(ok, 8);
-  const r = await teachSkill(w, { text: LAKE });
-  assert.equal(r.ok, false);
-  assert.match(r.errors[0], /Too many commands/);
+  const max = w.usage.max;
+  const r1 = await teachSkill(w, { text: LAKE });
+  assert.equal(w.usage.left, max - 3, 'teaching costs 3');
+  assert.equal(r1.usage.left, max - 3);
+  const before = w.usage.left;
+  w.cabin.storage.food = 0; w.cabin.storage.fish = 0; w.tick = 40;
+  tick(w, 90);
+  assert.ok(w.skills[0].uses >= 1, 'skill ran');
+  assert.equal(w.usage.left, before, 'autonomous skill runs are free');
+  w.usage.left = 2;
+  w.usage.day = Math.floor(w.tick / 144);
+  assert.equal((await order(w, 'chop wood')).ok !== false, true);
+  const low = await order(w, 'fish');
+  assert.match(low.reply, /running low|out of usage/);
+  const none = await order(w, 'mine stone');
+  assert.equal(none.ok, false);
+  assert.match(none.message, /usage is spent/);
+  const t = await teachSkill(w, { text: 'Another: fish' });
+  assert.equal(t.ok, false);
+  w.tick = Math.ceil((w.tick + 1) / 144) * 144;
+  ensureState(w);
+  assert.equal(w.usage.left, w.usage.max, 'refilled at midnight');
 });
 test('teach-by-doing offers Save-as-skill after two orders in a row', async () => {
   const w = fresh();
