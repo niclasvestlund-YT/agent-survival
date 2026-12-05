@@ -55,6 +55,7 @@ export function totalCost() {
 }
 let busy = Promise.resolve();
 const SKILL_PROMPT = `Convert a player's description of a reusable skill for the game character Bosse into JSON {"name":string,"when":[{"k":"food|wood|stone|scrap|hunger|energy|hp|walls","op":"<|>","v":number} or {"k":"time","v":"day|night"}],"steps":[{"type":..., "repeat":1-6}]}. Allowed step types: walk_to(region: cabin/forest/lake/mountain/town/meadow), chop_wood, mine_stone, fish, scavenge, build_wall, repair_wall, craft_axe, upgrade_cabin, store_items, eat, sleep, wait, guard_cabin, trade_with(npc Viktor/Mira/Grim/Sten, give fish/food/wood/stone/scrap, want same), talk_to(npc), steal_from(npc). "return"/"go home" means walk_to cabin. At most 3 conditions and 12 steps. Use only what the player said; do not invent steps. If the description cannot be expressed, return {"error":"reason"}.`;
+const NIGHT_PROMPT = `Convert a player's night-watch instruction for the game character Bosse into JSON {"side":"north|east|south|west|null","fleeAt":number|null}. side = which side of the cabin Bosse should guard (null if none or just 'the cabin'). fleeAt = flee to the forest if at least this many raiders come (null = never flee). Use only what the player said. If it is not a night plan return {"error":"reason"}.`;
 async function call(purpose, text) {
   if (process.env.LLM_DISABLED === '1' || !process.env.OPENAI_API_KEY) return null;
   let task = busy.then(async () => {
@@ -94,7 +95,9 @@ async function call(purpose, text) {
               {
                 role: 'system',
                 content:
-                  purpose === 'skill'
+                  purpose === 'nightplan'
+                    ? NIGHT_PROMPT
+                    : purpose === 'skill'
                     ? SKILL_PROMPT
                     : purpose === 'order'
                     ? `Convert a game order into JSON {"plan":[{"type":..., ...}],"rules":{"avoid":[],"trust":{}}}. Allowed types: walk_to(region cabin/forest/lake/mountain/town/meadow), chop_wood, mine_stone, fish, scavenge, build_wall, store_items, eat, sleep, trade_with(npc,give,want), talk_to(npc), guard_cabin(ticks 1-72, tonight boolean), avoid(npc), hide, wait, craft_axe, repair_wall, upgrade_cabin, pay_tribute. Rules may include curfew boolean and keepFood number. Return only explicitly changed rules. Resources wood, stone, food, fish, scrap. NPCs Viktor, Mira, Grim, Sten. Use only these. Understand Swedish orders: hugg ved, bygg mur, fiska, handla med, vakta stugan, lita inte på, gå aldrig ut på natten, prata med, betala skatt. Actions automatically travel to their location. Never invent game events.`
@@ -220,6 +223,10 @@ export function fallbackOrder(text) {
     plan.push({ type: 'wait' });
   return { plan, rules };
 }
+export async function llmNightPlan(text) {
+  const r = await call('nightplan', text);
+  return r && !r.error && ('side' in r || 'fleeAt' in r) ? r : null;
+}
 export async function llmSkill(text) {
   const r = await call('skill', text);
   return r && !r.error && Array.isArray(r.steps) ? r : null;
@@ -337,7 +344,7 @@ export function validReport(text, fact) { return reportValidation(text, fact) ==
 export let reportDiagnostics = [];
 export async function report(events) {
   reportDiagnostics = [];
-  const rank = { caravan: 5, raid: 4, theft: 4, thread: 3, goal: 3, skill: 3, consequence: 3, trait: 1 };
+  const rank = { plan: 6, forecast: 0, caravan: 5, raid: 4, theft: 4, thread: 3, goal: 3, skill: 3, consequence: 3, trait: 1 };
   const seenText = new Set();
   const candidates = mergeSkillEvents(events).filter((e) => {
     const t = e.text || e.sv;
@@ -353,11 +360,13 @@ export async function report(events) {
     .sort((a, b) => a.i - b.i)
     .map((x) => x.e);
   const facts = notable.map((e, id) => ({ id, text: e.text || e.sv, because: typeof e.because === 'string' ? e.because : e.because?.text || e.because?.what || '', kind: e.kind === 'theft' || /stole|theft/i.test(e.what || '') ? 'theft' : e.kind || 'good', tick: e.tick, where: e.where }));
-  const lines = facts.map((f) => ({ text: f.text, because: f.because, kind: ['raid','theft','good','thread','caravan'].includes(f.kind) ? f.kind : 'good', source: 'template', tick: f.tick, where: f.where }));
+  const lines = facts.map((f) => ({ text: f.text, because: f.because, kind: ['raid','theft','good','thread','caravan','plan'].includes(f.kind) ? f.kind : 'good', source: 'template', tick: f.tick, where: f.where }));
   if (!lines.length) lines.push({text: 'Things were quiet because no notable events were recorded.', because: 'no notable events were recorded', kind:'quiet', source:'template'});
   if (lines.length < 2) lines.push({text: 'I kept an eye on the caravan goal because it is our next task.', because:'the caravan goal', kind:'quiet', source:'template'});
-  const result = facts.length ? await call('report', JSON.stringify({facts: facts.map(({id,text,because,kind}) => ({id,text,because,kind}))})) : null;
+  const llmFacts = facts.filter((f) => f.kind !== 'plan');
+  const result = llmFacts.length ? await call('report', JSON.stringify({facts: llmFacts.map(({id,text,because,kind}) => ({id,text,because,kind}))})) : null;
   for (const f of facts) {
+    if (f.kind === 'plan') continue; // plan verdicts stay plain and exact
     const matches = (Array.isArray(result?.lines) ? result.lines : []).filter(x => x && x.fact === f.id);
     const reason = matches.length === 1 ? reportValidation(matches[0].text, f) : 'missing_or_duplicate';
     reportDiagnostics.push({fact:f, text:matches[0]?.text, reason});

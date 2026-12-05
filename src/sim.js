@@ -3,6 +3,7 @@ import { pickDilemma, optionFor, definition } from './dilemmas.js';
 // The only module that mutates game state. All randomness comes from state.rng.
 import { worldGrid, findPath } from './path.js';
 import { refreshUsage } from './usage.js';
+import { POST, describePlan } from './nightplan.js';
 import { levelFor, successChance, triggerHolds, describeTrigger, computeTitle, validateSkill } from './skills.js';
 export const regions = {
   cabin: [7, 16],
@@ -122,6 +123,8 @@ export function clock(t) {
   return translate('day', { day: Math.floor(n / 1440) + 1, time: `${String(Math.floor((n % 1440) / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}` });
 }
 export const night = (t) => t % 144 < 36 || t % 144 >= 120;
+// A night plan starts at dusk prep (18:00) so Bosse is on his post before the raiders can arrive.
+const planActive = (w) => !!w.nightPlan && (night(w.tick) || w.tick % 144 >= 108);
 const near = (a, p) => Math.abs(a.x - p[0]) + Math.abs(a.y - p[1]) <= 1;
 const actionLabels = {
   chop_wood: 'Chopping wood',
@@ -184,6 +187,7 @@ const where = {
   repair_wall: 'cabin',
   upgrade_cabin: 'cabin',
   pay_tribute: 'cabin',
+  hide: 'forest',
 };
 // Walk along an A* path (src/path.js) around trees, water and cliffs; two tiles per tick. Adds action.path/pathKey only.
 function walkStep(a, s) {
@@ -218,6 +222,24 @@ function start(w, a, step) {
       step = { type: 'wait' };
     }
   }
+  if (
+    a.name === 'Bosse' &&
+    planActive(w) &&
+    a.energy >= 20 &&
+    !['sleep', 'eat', 'guard_cabin', 'hide', 'wait'].includes(step.type)
+  ) {
+    a.plan.unshift(step);
+    step = w.nightFled
+      ? { type: 'hide' }
+      : { type: 'guard_cabin', tonight: true, post: w.nightPlan.side, ticks: 6 };
+  }
+  if (step.type === 'guard_cabin' && step.post && POST[step.post]) {
+    const [px, py] = POST[step.post];
+    if (a.x !== px || a.y !== py) {
+      a.plan.unshift(step);
+      step = { type: 'walk_to', x: px, y: py, post: step.post };
+    }
+  }
   if (step.type === 'guard_cabin' && step.tonight && !night(w.tick) && near(a, regions.cabin)) {
     a.plan.unshift(step);
     a.action = { type: 'wait', remaining: 1 };
@@ -229,7 +251,7 @@ function start(w, a, step) {
     return;
   }
   let target = where[step.type];
-  if (target && !near(a, regions[target])) {
+  if (target && !step.post && !near(a, regions[target])) {
     a.plan.unshift(step);
     step = route(a, target);
   }
@@ -256,7 +278,7 @@ function start(w, a, step) {
     }
   }
   if (step.type === 'walk_to') {
-    let p = step.npc ? w.actors.find((x) => x.name === step.npc) : regions[step.region];
+    let p = step.npc ? w.actors.find((x) => x.name === step.npc) : step.x !== undefined ? [step.x, step.y] : regions[step.region];
     if (!p) return;
     let x = Array.isArray(p) ? p[0] : p.x,
       y = Array.isArray(p) ? p[1] : p.y; // one tile per tick, with faster travel on long routes
@@ -560,7 +582,7 @@ function routine(w, a) {
       (near(a, regions.cabin) && (w.cabin.storage.food || w.cabin.storage.fish)))
   )
     return { type: 'eat' };
-  if (a.energy < 20 || (night(w.tick) && a.energy < 55)) return { type: 'sleep' };
+  if (a.energy < 20 || (night(w.tick) && a.energy < 55 && !(a.name === 'Bosse' && planActive(w)))) return { type: 'sleep' };
   if (a.name === 'Bosse')
     return {
       type:
@@ -613,6 +635,8 @@ export function ensureState(w) {
   w.rep ||= { notoriety: 0 };
   w.title ||= { path: null, title: null };
   w.skillOffer ??= null;
+  w.nightPlan ??= null;
+  w.build ||= { walls: [], traps: [], fields: [] };
   refreshUsage(w);
   for (const sk of w.skills) {
     sk.level = levelFor(sk.uses || 0) || 1;
@@ -802,6 +826,173 @@ function finishSkillRun(w, a, s) {
     updateTitle(w);
   }
 }
+// ---------- raids and the night plan ----------
+const sideOf = (x, y) => {
+  const dx = x - 7,
+    dy = y - 14.5;
+  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
+};
+function planRaid(w) {
+  if (w.title?.path === 'thief' && w.rep.notoriety >= 3 && w.grudge === 0 && rand(w) < 0.5)
+    return (w.raidPlan = { tick: w.tick, held: true });
+  const raid = w.grudge > 0 || rand(w) < 0.6;
+  const side = ['north', 'east', 'east', 'south', 'south', 'west'][Math.floor(rand(w) * 6)];
+  const size = 1 + (w.grudge > 0 ? 1 : 0) + (w.grudge > 1 ? 1 : 0);
+  return (w.raidPlan = { tick: w.tick, raid, side, size });
+}
+function takeLoss(w, n) {
+  const losses = {};
+  for (let i = 0; i < n; i++) {
+    const k = ['food', 'wood', 'scrap'].find((k) => w.cabin.storage[k] > 0);
+    if (!k) break;
+    w.cabin.storage[k]--;
+    losses[k] = (losses[k] || 0) + 1;
+  }
+  return losses;
+}
+const lossText = (l) => Object.entries(l).map(([k, v]) => `${v} ${k}`).join(' and ') || 'nothing';
+function resolveRaid(w, leader, rp) {
+  const b = w.actors[0];
+  const size = w.raidSize || rp.size || 1;
+  const side = rp.side;
+  const sten = w.actors.find((a) => a.name === 'Sten');
+  for (const r of w.actors.filter((a) => a.raiding)) {
+    r.raiding = false;
+    r.action = null;
+  }
+  const guarding = b.action?.type === 'guard_cabin' && dist(b, regionsObj('cabin')) <= 4;
+  const post = guarding ? b.action.post || 'cabin' : null;
+  const fled = !!w.nightFled;
+  const trap = (w.build?.traps || []).find((t) => sideOf(t.x, t.y) === side && !t.spent);
+  let outcome, losses = {}, hp = 0, text, why;
+  if (trap && rand(w) < 0.75) {
+    trap.spent = true;
+    outcome = 'trapped';
+    why = `a trap on the ${side} side caught them`;
+    text = `${leader.name} stepped into a trap on the ${side} side and turned back.`;
+  } else if (fled) {
+    outcome = 'fled';
+    losses = takeLoss(w, 2);
+    why = `Bosse fled from ${size} raiders as the plan said`;
+    text = `${leader.name} took ${lossText(losses)} while Bosse hid in the forest.`;
+  } else if (post && post !== 'cabin' && post !== side) {
+    outcome = 'wrongside';
+    losses = takeLoss(w, 1);
+    why = `the raiders came from the ${side} but Bosse stood on the ${post} side`;
+    text = `${leader.name} came from the ${side} and took ${lossText(losses)} because Bosse stood on the ${post} side.`;
+  } else if (post && size >= 3 && !sten.ally) {
+    outcome = 'overwhelmed';
+    losses = takeLoss(w, 1);
+    hp = 15;
+    b.hp = Math.max(1, b.hp - hp);
+    why = `${size} raiders outnumbered Bosse and the plan had no flee rule that fit`;
+    text = `${leader.name} and ${size - 1} others overwhelmed Bosse, hurt him and took ${lossText(losses)}.`;
+  } else if (post || sten.ally) {
+    outcome = 'defended';
+    why = post ? `Bosse guarded the ${post === 'cabin' ? 'cabin' : post + ' side'}` : 'Sten defended the cabin';
+    text = `${leader.name} turned back because ${why.replace(/^Bosse/, 'Bosse')}.`;
+  } else {
+    outcome = 'unguarded';
+    losses = takeLoss(w, 1);
+    why = 'the cabin was unguarded';
+    text = `${leader.name} reached the cabin and took ${lossText(losses)} because it was unguarded.`;
+  }
+  if (['defended', 'trapped'].includes(outcome)) {
+    w.grudge++;
+    w.grudgeOrigin = { what: 'the raid was stopped' };
+  }
+  w.lastRaid = { tick: w.tick, side, size, outcome, why, losses, hp };
+  if (w.nightStats) w.nightStats.raid = w.lastRaid;
+  log(w, leader.name, ['defended', 'trapped'].includes(outcome) ? 'turned back at the guarded cabin' : 'raided the cabin', leader, {
+    kind: 'raid',
+    losses,
+    because: { what: why },
+    sv: text,
+  });
+}
+// Counts how well Bosse kept his post and writes the morning verdict on the night plan.
+function nightWatch(w) {
+  const b = w.actors[0];
+  const t = w.tick % 144;
+  if (planActive(w)) {
+    if (!w.nightStats || w.nightStats.planId !== w.nightPlan.id)
+      w.nightStats = { planId: w.nightPlan.id, plan: { ...w.nightPlan }, onPost: 0, total: 0, why: null, raid: null };
+    const s = w.nightStats;
+    s.total++;
+    const at = POST[w.nightPlan.side];
+    const guarding = b.action?.type === 'guard_cabin';
+    const onPost =
+      !!w.nightFled || (guarding && (!at || (b.x === at[0] && b.y === at[1]) || w.nightPlan.side === 'cabin'));
+    if (onPost) s.onPost++;
+    else if (!s.why) s.why = b.hunger > 85 ? 'he was starving' : b.energy < 20 ? 'he collapsed from exhaustion' : null;
+  }
+  if (t === 36) {
+    if (w.nightStats && w.nightStats.total > 6) writeVerdict(w);
+    w.nightStats = null;
+    w.nightFled = null;
+    w.raidForecast = null;
+    w.raidPlan = null;
+  }
+}
+function writeVerdict(w) {
+  const s = w.nightStats,
+    p = s.plan,
+    r = s.raid;
+  const post = p.side === 'cabin' ? 'the cabin' : `the ${p.side} side`;
+  let held = true,
+    text,
+    why;
+  if (r) {
+    if (r.outcome === 'defended') {
+      why = `the raiders came from the ${r.side}${p.side === 'cabin' ? ' and Bosse was guarding the cabin' : ', where you posted him'}`;
+      text = `Your plan held: Bosse guarded ${post} and the raid turned back.`;
+    } else if (r.outcome === 'trapped') {
+      why = `a trap on the ${r.side} side caught them`;
+      text = `Your plan held: a trap on the ${r.side} side turned the raid back.`;
+    } else if (r.outcome === 'fled') {
+      const bent = w.nightFled?.bent;
+      why = `${r.size} raiders came and your rule said flee at ${p.fleeAt}+`;
+      text = `Your plan held: ${r.size} raiders came, so Bosse fled to the forest as ordered. We lost ${lossText(r.losses)} but he was unharmed.${bent ? ' He fled a raider early because he is afraid of Grim.' : ''}`;
+    } else if (r.outcome === 'wrongside') {
+      held = false;
+      why = r.why;
+      text = `Plan broke because the raiders came from the ${r.side} but Bosse guarded ${post}. We lost ${lossText(r.losses)}.`;
+    } else if (r.outcome === 'overwhelmed') {
+      held = false;
+      why = `${r.size} raiders outnumbered him and ${p.fleeAt ? `your flee rule only kicks in at ${p.fleeAt}+` : 'the plan had no flee rule'}`;
+      text = `Plan broke because ${r.size} raiders outnumbered Bosse and ${p.fleeAt ? `your flee rule only kicks in at ${p.fleeAt}+` : 'the plan had no flee rule'}. He took ${r.hp} damage and we lost ${lossText(r.losses)}.`;
+    } else {
+      held = false;
+      why = r.why;
+      text = `Plan broke because ${r.why}. We lost ${lossText(r.losses)}.`;
+    }
+  } else if (s.onPost / s.total >= 0.6) {
+    why = 'no raiders came and Bosse kept his post';
+    text = `Your plan held: Bosse watched ${post} all night and nothing came.`;
+  } else {
+    held = false;
+    why = s.why ? `${s.why} and left his post after ${s.onPost} of ${s.total} night hours` : `he only kept his post for ${s.onPost} of ${s.total} night hours`;
+    text = `Plan broke because ${why}.`;
+  }
+  w.lastVerdict = { tick: w.tick, held, text, why };
+  log(w, 'Bosse', held ? 'night plan held' : 'night plan broke', regionsObj('cabin'), {
+    kind: 'plan',
+    because: { what: why },
+    text,
+  });
+}
+export function setNightPlan(w, plan, source = 'written', text = '') {
+  ensureState(w);
+  if (!plan) {
+    w.nightPlan = null;
+    w.nightFled = null;
+    return null;
+  }
+  w.nightPlan = { id: 'np' + (w.nextPlanId = (w.nextPlanId || 0) + 1), ...plan, text, source, createdTick: w.tick, summary: describePlan(plan) };
+  log(w, 'Bosse', 'night plan set', regionsObj('cabin'), { text: `Night plan: ${w.nightPlan.summary}` });
+  return w.nightPlan;
+}
+
 export function tick(w, count = 1) {
   ensureState(w);
   w.pois ||= [];
@@ -957,7 +1148,7 @@ export function tick(w, count = 1) {
         walkStep(a, s);
         if (s.remaining <= 0) {
           a.action = null;
-          log(w, a.name, `arrived at ${s.region || s.npc}`, a);
+          log(w, a.name, `arrived at ${s.region || s.npc || 'his post'}`, a);
           finishSkillRun(w, a, s);
         }
       } else if (--s.remaining <= 0) {
@@ -965,16 +1156,31 @@ export function tick(w, count = 1) {
         completeStep(w, a, s);
       }
     }
-    // Raiders travel through the world and resolve their attack only on arrival.
+    // Raids: decided at 16:40 (forecast: tracks from one side), launched at dusk, resolved when raiders arrive
+    // at the approach tile on that side. A night plan changes how Bosse meets them.
+    if (w.tick % 144 === 100) {
+      planRaid(w);
+      const rp = w.raidPlan;
+      if (rp?.raid) {
+        w.raidForecast = { side: rp.side, size: rp.size, tick: w.tick };
+        log(w, 'Grim', 'left tracks near the cabin', regionsObj('cabin'), {
+          kind: 'forecast',
+          because: { what: 'Grim is short on supplies' },
+          text: `Fresh tracks lead in from the ${rp.side}: ${rp.size} set${rp.size > 1 ? 's' : ''} of footprints. Grim may come tonight.`,
+        });
+      }
+    }
     if (w.tick % 144 === 120) {
       let grim = w.actors.find((a) => a.name === 'Grim');
-      if (w.title?.path === 'thief' && w.rep.notoriety >= 3 && w.grudge === 0 && rand(w) < 0.5) {
+      if (!w.raidPlan || w.raidPlan.tick < w.tick - 40) planRaid(w);
+      const rp = w.raidPlan;
+      if (rp.held) {
         log(w, 'Grim', 'held back from raiding the cabin', grim, {
           kind: 'consequence',
           because: { what: 'he respects Bosse the Thief' },
           text: 'Grim held back from raiding because he respects Bosse the Thief.',
         });
-      } else if (w.grudge > 0 || rand(w) < 0.6) {
+      } else if (rp.raid) {
         grim.raiding = true;
         grim.action = null;
         grim.plan = [];
@@ -984,55 +1190,53 @@ export function tick(w, count = 1) {
           mira.action = null;
           mira.plan = [];
         }
+        w.raidSize = rp.size;
         log(w, 'Grim', 'set out toward the cabin', grim, {
           kind: 'raid',
           because: { what: 'Grim seeks supplies' },
-          sv: 'Grim is heading to the cabin for supplies.',
+          sv: `Grim is heading to the cabin from the ${rp.side} for supplies${rp.size > 1 ? ` with ${rp.size - 1} other${rp.size > 2 ? 's' : ''}` : ''}.`,
         });
       }
     }
-    for (const raider of w.actors.filter((a) => a.raiding)) {
-      if (!near(raider, regions.cabin)) {
-        raider.action = {
-          type: 'walk_to',
-          region: 'cabin',
-          x: 7,
-          y: 16,
-          remaining: Math.ceil(dist(raider, regionsObj('cabin')) / 2),
-          label: 'Heading to the cabin',
-          labelSv: 'Heading to the cabin',
-          path: raider.action?.path,
-          pathKey: raider.action?.pathKey,
-        };
-        walkStep(raider, raider.action);
-        continue;
-      }
-      raider.raiding = false;
-      raider.action = null;
-      let b = w.actors[0],
-        ally = w.actors.find((a) => a.name === 'Sten').ally,
-        guard = near(b, regions.cabin) && b.action?.type === 'guard_cabin';
-      let defended = guard || ally;
-      let losses = {};
-      if (!defended) {
-        let k = ['food', 'wood', 'scrap'].find((k) => w.cabin.storage[k] > 0);
-        if (k) {
-          w.cabin.storage[k]--;
-          losses[k] = 1;
+    const raiders = w.actors.filter((a) => a.raiding);
+    if (raiders.length) {
+      const rp = w.raidPlan || { side: 'east', size: 1 };
+      const [ax, ay] = POST[rp.side] || POST.east;
+      const b = w.actors[0];
+      // Bosse reads the plan when raiders come into view.
+      if (w.nightPlan?.fleeAt && !w.nightFled && planActive(w) && raiders.some((r) => dist(r, b) <= 14)) {
+        const afraid = w.grudge > 0;
+        const threshold = Math.max(1, w.nightPlan.fleeAt - (afraid ? 1 : 0));
+        if ((w.raidSize || 1) >= threshold) {
+          w.nightFled = { tick: w.tick, size: w.raidSize || 1, threshold, bent: afraid && threshold < w.nightPlan.fleeAt };
+          b.action = null;
+          log(w, 'Bosse', 'fled to the forest', b, {
+            kind: 'trait',
+            because: { what: `${w.raidSize} raiders came and the plan said flee at ${threshold}+` },
+            text: `Bosse fled to the forest because ${w.raidSize} raiders were coming.`,
+          });
         }
-      } else {
-        w.grudge++;
-        w.grudgeOrigin = { what: 'the raid was stopped' };
       }
-      log(w, raider.name, defended ? 'turned back at the guarded cabin' : 'raided the cabin', raider, {
-        kind: 'raid',
-        losses,
-        because: { what: defended ? 'the cabin was defended' : 'the cabin was unguarded' },
-        sv: defended
-          ? `${raider.name} turned back because ${guard ? 'Bosse guarded the cabin' : 'Sten defended the cabin'}.`
-          : `${raider.name} reached the cabin and took ${Object.keys(losses).length ? '1 ' + Object.keys(losses)[0] : 'nothing'} because it was unguarded.`,
-      });
+      let arrived = null;
+      for (const raider of raiders) {
+        if (dist(raider, { x: ax, y: ay }) > 1) {
+          raider.action = {
+            type: 'walk_to',
+            region: 'cabin',
+            x: ax,
+            y: ay,
+            remaining: Math.ceil(dist(raider, { x: ax, y: ay }) / 2),
+            label: 'Heading to the cabin',
+            labelSv: 'Heading to the cabin',
+            path: raider.action?.path,
+            pathKey: raider.action?.pathKey,
+          };
+          walkStep(raider, raider.action);
+        } else if (!arrived) arrived = raider;
+      }
+      if (arrived) resolveRaid(w, arrived, rp);
     }
+    nightWatch(w);
     refreshUsage(w);
     if (w.tick % 288 === 0 && w.rep.notoriety > 0) w.rep.notoriety = Math.max(0, w.rep.notoriety - 1);
     updateGoal(w);

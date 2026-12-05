@@ -44,4 +44,5 @@ add('teach_skill', 'Teach Bosse a skill in plain words (text) or structured form
     })
     .optional(),
 });
+add('set_night_plan', 'Set or cancel the standing night plan (side to guard, flee threshold); costs 3 usage', '/api/nightplan', { text: z.string().max(400) });
 await server.connect(new StdioServerTransport());

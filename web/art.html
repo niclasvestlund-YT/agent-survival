@@ -23,8 +23,12 @@
 <section id="quest" class="panel" hidden></section>
 
 <section id="skills" class="panel collapsed">
-  <button id="skillsToggle" type="button" class="skills-head"><span>Skills <small id="skillCount">0/8</small></span><span class="chev">▾</span></button>
+  <button id="skillsToggle" type="button" class="skills-head"><span>Skills &amp; night plan <small id="skillCount">0/8</small></span><span class="chev">▾</span></button>
   <div class="skills-body">
+    <div id="nightBox"><strong>Night plan</strong>
+      <div id="nightCur"></div><div id="nightSigns"></div><div id="nightVerdict"></div>
+      <form id="nightForm"><input id="nightText" maxlength="300" placeholder="e.g. guard north side, flee if Grim brings 3+" aria-label="Night plan"><button class="btn" type="submit">Set</button><button class="mini" type="button" id="nightCancel">Clear</button></form>
+    </div>
     <div id="skillTitle"></div>
     <div id="skillOffer" hidden></div>
     <ul id="skillList"></ul>

@@ -1,4 +1,4 @@
-import { teachSkill, saveOffer, dismissOffer, forget, skillsView } from './world.js';
+import { teachSkill, saveOffer, dismissOffer, forget, skillsView, setPlan, nightView } from './world.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,6 +65,19 @@ function mcp() {
   );
   s.registerTool('list_skills', { description: "List Bosse's skills (name, trigger, practice level), his emerging title and any pending Save-as-skill offer" }, wrap(() => skillsView(world)));
   s.registerTool(
+    'set_night_plan',
+    {
+      description:
+        'Set (or cancel) Bosse\'s standing night plan, e.g. "guard north side, flee if Grim brings 3+". Parsed to side + flee threshold. Costs 3 usage from the same pool as orders; the morning report says how the plan held or broke.',
+      inputSchema: { text: z.string().max(400) },
+    },
+    wrap(async ({ text }) => {
+      let r = await setPlan(world, { text }, 'mcp');
+      save(world);
+      return r;
+    }),
+  );
+  s.registerTool(
     'teach_skill',
     {
       description:
@@ -118,6 +131,13 @@ http
           let r = await order(world, b.text);
           save(world);
           return json(res, r);
+        }
+        if (u.pathname === '/api/nightplan' && req.method === 'GET') return json(res, nightView(world));
+        if (u.pathname === '/api/nightplan' && req.method === 'POST') {
+          let b = await body(req);
+          let r = await setPlan(world, b, 'written');
+          save(world);
+          return json(res, r, r.ok ? 200 : 400);
         }
         if (u.pathname === '/api/skills' && req.method === 'GET') return json(res, skillsView(world));
         if (u.pathname === '/api/skills/teach' && req.method === 'POST') {

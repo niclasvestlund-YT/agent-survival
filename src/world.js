@@ -1,6 +1,7 @@
 import fs from 'node:fs';
-import { createWorld, tick, queueOrder, ensureState, clock, addSkill, forgetSkill, useSkillNow } from './sim.js';
-import { parseOrder, report, llmSkill } from './llm.js';
+import { createWorld, tick, queueOrder, ensureState, clock, addSkill, forgetSkill, useSkillNow, setNightPlan } from './sim.js';
+import { parseOrder, report, llmSkill, llmNightPlan } from './llm.js';
+import { looksLikeNightPlan, isCancel, parseNightPlanText, validateNightPlan, describePlan } from './nightplan.js';
 import { validateSkill, parseSkillText, parseTrigger, acknowledgement, describeSkill, pathOf, MAX_SKILLS } from './skills.js';
 import { optionFor } from './dilemmas.js';
 import { spendUsage, usageView, lowNote, COST } from './usage.js';
@@ -25,7 +26,49 @@ const phrases = {
   craft_axe:'craft an axe', hide:'hide',
 };
 export const spendAction = (w, cost = 1, what = 'command') => spendUsage(w, cost, what);
+export const nightView = (w) => ({
+  plan: w.nightPlan ? { summary: w.nightPlan.summary, side: w.nightPlan.side, fleeAt: w.nightPlan.fleeAt, text: w.nightPlan.text } : null,
+  forecast: w.raidForecast || null,
+  verdict: w.lastVerdict || null,
+  usage: usageView(w),
+});
+/** input: {text} (LLM then regex) or {plan:{side,fleeAt}} or {cancel:true}. Costs 3 usage, then runs free every night. */
+export async function setPlan(w, input, source = 'written') {
+  ensureState(w);
+  if (input.cancel || (input.text && isCancel(input.text))) {
+    setNightPlan(w, null);
+    return { ok: true, reply: 'Understood: no night plan. I will sleep and do chores.', night: nightView(w) };
+  }
+  let raw = input.plan || null,
+    via = 'structured';
+  if (!raw && typeof input.text === 'string') {
+    const text = input.text.slice(0, 400);
+    const l = await llmNightPlan(text);
+    const lv = l ? validateNightPlan(l) : null;
+    if (lv?.ok) {
+      raw = l;
+      via = 'llm';
+    } else {
+      raw = parseNightPlanText(text);
+      via = 'regex';
+    }
+  }
+  const v = validateNightPlan(raw);
+  if (!v.ok) return { ok: false, errors: v.errors, via, reply: `I can't make a plan of that: ${v.errors.join('; ')}.` };
+  const limited = spendUsage(w, COST.night_plan, 'a night plan');
+  if (limited) return { ok: false, errors: [limited.message], usage: limited.usage, reply: limited.message };
+  const plan = setNightPlan(w, v.plan, source, input.text || '');
+  w.choices.push({ tick: w.tick, type: 'nightplan', what: plan.summary });
+  let reply = `Night plan set: ${plan.summary}`;
+  if (w.grudge > 0 && plan.fleeAt) reply += ' I am afraid of Grim, so I may bolt one raider earlier.';
+  if (w.raidForecast) reply += ` (Tracks from the ${w.raidForecast.side} tonight.)`;
+  return { ok: true, via, plan, reply: reply + ` (cost ${COST.night_plan} usage; it holds every night)` + lowNote(w), usage: usageView(w), night: nightView(w) };
+}
 export async function order(w, text) {
+  if (isCancel(text) || looksLikeNightPlan(text)) {
+    const r = await setPlan(w, { text }, 'written');
+    return { ...r, plan: [], rules: {}, source: 'nightplan' };
+  }
   const free = w.thread?.kind === 'dilemma' && optionFor(w.thread, text); // answering a dilemma is always possible
   const limited = free ? null : spendUsage(w, COST.order, 'an order');
   if (limited) return { ...limited, plan: [], reply: limited.message };
@@ -120,6 +163,7 @@ export const skillsView = (w) => {
   return {
     title: w.title?.title || null,
     usage: usageView(w),
+    night: nightView(w),
     notoriety: w.rep.notoriety,
     max: MAX_SKILLS,
     offer: w.skillOffer && w.skillOffer.expiresTick > w.tick ? w.skillOffer : null,

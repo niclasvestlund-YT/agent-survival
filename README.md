@@ -41,6 +41,15 @@ Pickpocket:   walk to lake, steal from Viktor x2, return home
 
 Code: `src/skills.js` (validation, parsing, titles), runtime hooks in `src/sim.js`, HUD in `web/render/skills.js`, tests in `test/skills.test.js`.
 
+## Night plan
+
+Write a standing plan in plain words: *"guard north side, flee if Grim brings 3+"* (LLM parse with a regex fallback; MCP `set_night_plan`, `POST /api/nightplan`, or just type it as an order). It costs 3 usage once and then holds every night until you clear it.
+
+- At 16:40 Grim's tracks show which side the raid will come from and how many; the raid is launched at dusk and walks to that side of the cabin.
+- From 18:00 Bosse takes his post and keeps it. Guard the right side and the raid turns back; guard the wrong side and you lose supplies; get outnumbered (3+) without a flee rule and Bosse is hurt; flee in time and he is unharmed but the cabin is robbed.
+- Temperament bends the plan: afraid of Grim, he bolts one raider earlier while Grim holds a grudge.
+- The morning report always says plainly **"Your plan held: ..."** or **"Plan broke because ..."**.
+
 ## Run it
 
 Requires Node 24.
@@ -67,7 +76,7 @@ State persists in `data/world.json` (untracked). Delete it to reset. The server 
 
 ## Connect an AI over MCP
 
-Tools: `status`, `give_order(text)`, `look_around`, `read_report`, `list_skills`, `teach_skill(text | skill)`.
+Tools: `status`, `give_order(text)`, `look_around`, `read_report`, `list_skills`, `teach_skill(text | skill)`, `set_night_plan(text)`.
 
 ### Usage (Bosse's brain power)
 

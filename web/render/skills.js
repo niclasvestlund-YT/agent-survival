@@ -32,6 +32,24 @@ export function initSkills(onChange) {
     } else say((r.errors || ['Could not learn that']).join('; '), true);
     onChange?.();
   });
+  $('#nightForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = $('#nightText').value.trim();
+    if (!text) return;
+    const r = await post('/api/nightplan', { text });
+    if (r.ok) {
+      $('#nightText').value = '';
+      say(r.reply);
+    } else say((r.errors || ['Could not set that plan']).join('; '), true);
+    nightKey = '';
+    onChange?.();
+  });
+  $('#nightCancel').addEventListener('click', async () => {
+    const r = await post('/api/nightplan', { cancel: true });
+    say(r.reply || 'Cleared');
+    nightKey = '';
+    onChange?.();
+  });
   panel.addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b) return;
@@ -49,7 +67,20 @@ export function initSkills(onChange) {
     onChange?.();
   });
 }
+let nightKey = '';
+function renderNight(w) {
+  const np = w.nightPlan,
+    fc = w.raidForecast,
+    v = w.lastVerdict;
+  const key = JSON.stringify([np?.id, np?.summary, fc, v?.tick]);
+  if (key === nightKey) return;
+  nightKey = key;
+  $('#nightCur').textContent = np ? np.summary : 'No plan yet. Bosse sleeps and does chores at night.';
+  $('#nightSigns').innerHTML = fc ? `<span class="warn">Tonight's signs: ${fc.size} set${fc.size > 1 ? 's' : ''} of tracks from the ${esc(fc.side)}.</span>` : '';
+  $('#nightVerdict').innerHTML = v ? `<span class="${v.held ? 'good' : 'bad'}">${esc(v.text)}</span>` : '';
+}
 export function renderSkills(w) {
+  renderNight(w);
   const skills = w.skills || [];
   const offer = w.skillOffer && w.skillOffer.expiresTick > w.tick ? w.skillOffer : null;
   $('#heroTitle').textContent = w.title?.title || '';
