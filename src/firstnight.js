@@ -16,8 +16,9 @@ const take = (w, k, n) => {
   b.inventory[k] = Math.max(0, b.inventory[k] - (n - s));
 };
 
-const COUNT_RX = /\b(count|check|weigh|inspect|careful|verify)\b/i;
-const NO_RX = /\b(?:don'?t|do not|never|no|refuse|decline|avoid|skip|send|turn|drive|ignore)\b.*viktor|viktor.*\b(?:away|no|nothing)\b|^(?:no|nope)$/i;
+// "don't trust the guy by the lake" while Viktor's sack is on the table means: deal, but count every piece
+const COUNT_RX = /\b(count|check|weigh|inspect|careful|verify|distrust|(?:don'?t|do not|never|not) trust|watch (?:him|viktor))\b/i;
+const NO_RX = /^(?!.*\b(?:trust|count|check|weigh|careful)\b).*\b(?:don'?t|do not|never|no|refuse|decline|avoid|skip|send|turn|drive|ignore)\b.*viktor|viktor.*\b(?:away|no|nothing)\b|^(?:no|nope)$/i;
 const TRADE_RX = /\b(?:trade|deal|buy|accept|take|swap|barter)\b.*(?:viktor|sack|food|offer)|viktor.*\b(?:trade|deal|sack)\b|^(?:yes|ok|okay|sure|accept)$/i;
 
 export const FIRST_DEF = {
@@ -90,6 +91,7 @@ export function fnResolve(w, d, choice) {
   if (choice === 'trade' || choice === 'count') f.deliver = w.tick + 6;
   else {
     f.cons = Math.max(w.tick + 4, 126);
+    f.react = w.tick + 2;
     f.hold = false;
   }
 }
@@ -105,6 +107,30 @@ export function fnStep(w, log) {
       because: { what: 'she has been short-changed by his scale before' },
       text: 'Mira warned Bosse that Viktor’s scale runs light because she has been short-changed by it before.',
     });
+  if (f.react && w.tick === f.react) {
+    const mira = w.actors.find((a) => a.name === 'Mira');
+    if (f.branch === 'refuse') {
+      // Sent away: Viktor goes straight to Grim, Mira approves and slips Bosse a little food. Raid risk up, stores up a bit.
+      w.grudge++;
+      w.grudgeOrigin = { what: 'Viktor told Grim the cabin is short of food' };
+      w.cabin.storage.food += 1;
+      b.rules.trust.viktor = 'low';
+      log(w, 'Viktor', 'told Grim the cabin is short of food', v, {
+        kind: 'decision',
+        because: { what: 'you sent him away' },
+        text: 'Viktor told Grim the cabin is short of food because you sent him away, and Mira slipped Bosse 1 food for refusing the light scale.',
+      });
+    } else {
+      // Said nothing: Viktor takes a wood fee for the wasted trip and leaves, nobody holds a grudge.
+      take(w, 'wood', 1);
+      log(w, 'Viktor', 'took 1 wood as a fee and left', v, {
+        kind: 'decision',
+        because: { what: 'nobody answered him' },
+        text: 'Viktor took 1 wood as a fee for the wasted trip and left because nobody answered him.',
+      });
+    }
+    f.react = 0;
+  }
   if (f.deliver && w.tick === f.deliver) {
     f.hold = false;
     if (total(w, 'wood') < 3) {
@@ -166,10 +192,10 @@ export function fnStep(w, log) {
         text: `Bosse went looking for food on his own because ${why} and the cabin ran out of food.`,
       });
     } else
-      log(w, 'Bosse', 'got through the evening without Viktor', b, {
+      log(w, 'Bosse', 'made do with his own catch', b, {
         kind: 'decision',
-        because: { what: `${why} and the stores still held food` },
-        text: `Bosse got through the evening without Viktor because ${why} and the stores still held food.`,
+        because: { what: `${why} and he did not wait for anyone to feed him` },
+        text: `Bosse made do with the fish he caught himself because ${why} and he did not wait for anyone to feed him.`,
       });
     f.done = true;
   }

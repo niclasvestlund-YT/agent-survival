@@ -117,3 +117,10 @@ Winter starts on Day 10 (tick 1296) and lasts four cold nights. Each night burns
 - If Bosse dies (hunger, cold, scavenging), the game writes a short **eulogy** from what he did (title, best skill, thefts) and orders stop working until you start a new season (`POST /api/newseason`, or the button in the HUD). His skills carry over at half practice, as a legacy.
 
 Code: `src/winter.js`, hooked with one call in `sim.js` (`seasonStep`). Tests: `test/winter.test.js`.
+
+## The first night, pace, threat (review round)
+
+- **First night.** A new world starts with 1 food. Viktor is at the gate with a sack (5 food for 3 wood) and Mira warns that his scale runs light. Trade, trade and count, send him away, or say nothing: each changes the world before morning (short-weighed sack and Bosse stubbornly going back, a caught cheat, Viktor telling Grim, a wood fee), Bosse acts on his own with a because, and day 2 opens with a Viktor thread. Bosse introduces himself in the chat; no tutorial. "Don't trust the guy by the lake" while the card is open means deal, but count. `src/firstnight.js`, results in `playtest/FIRST-NIGHT.md`.
+- **Pace.** A game day is 3 real hours (`DAY_HOURS`), the first day runs at 10 s per tick (`FIRST_TICK_MS`), the world freezes after 3 game days without the player (`FREEZE_DAYS`) and resumes on return, and thread expiry is in real hours. `TICK_MS` overrides everything for dev and demos. `src/pace.js`.
+- **Night plan and threat.** Honest held / partly held / broke verdicts with a because, Bosse really guards, and Grim learns (grows when he wins, avoids Bosse's post, probes weak walls, counts how many it takes to make Bosse run). `src/threat.js`, `playtest/NIGHTPLAN.md`.
+- **Winter** is a real test now: `playtest/WINTER.md`.

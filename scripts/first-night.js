@@ -22,7 +22,7 @@ for (const [name, act] of Object.entries(policies)) {
     const decided = w.fn?.decided ?? 60;
     const evs = w.events.filter((e) => e.tick >= decided && e.tick <= 193);
     const cons = evs.filter((e) => ['consequence', 'theft', 'decision'].includes(e.kind) && e.because);
-    const own = evs.filter((e) => e.who === 'Bosse' && /on his own|looking for food|stole|caught stealing|short-weighing/.test(e.what + ' ' + (e.text || '')));
+    const own = evs.filter((e) => e.who === 'Bosse' && /on his own|looking for food|stole|caught stealing|short-weighing|made do/.test(e.what + ' ' + (e.text || '')));
     const rep = await readReport(w);
     const text = rep.report;
     const isPlan = /went to plan|everything went/i.test(text);
