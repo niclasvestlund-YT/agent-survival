@@ -139,7 +139,7 @@ export function fnStep(w, log) {
     f.react = 0;
   }
   if (f.deliver && w.tick === f.deliver) {
-    f.hold = false;
+    if (f.branch === 'count') f.hold = false; // the demand walk below keeps Viktor in place for a visible confrontation
     if (total(w, 'wood') < 3) {
       log(w, 'Viktor', 'left without a deal', v, { kind: 'decision', because: { what: 'we had less than 3 wood' }, text: 'Viktor left without a deal because we had less than 3 wood.' });
       f.branch = 'nowood';
@@ -165,10 +165,20 @@ export function fnStep(w, log) {
         because: { what: 'you did not tell Bosse to count it' },
         text: 'Viktor handed over 3 food instead of 5 because you did not tell Bosse to count it.',
       });
-      f.demand = w.tick + 10;
+      f.walk = w.tick + 2; // Bosse notices the sack is short and walks back to Viktor (visible on the map)
+      f.demand = w.tick + 14;
     }
   }
-  if (f.demand && w.tick === f.demand) {
+  if (f.walk && w.tick === f.walk) {
+    b.plan.unshift({ type: 'walk_to', npc: 'Viktor' });
+    b.action = null;
+    f.walk = 0;
+    f.walked = w.tick;
+    log(w, 'Bosse', 'walked after Viktor', b, { kind: 'trait', because: { what: 'he weighed the sack himself and it was 2 short' }, text: 'Bosse walked after Viktor because the sack felt 2 short.' });
+  }
+  const near = v && Math.abs(b.x - v.x) + Math.abs(b.y - v.y) <= 2;
+  if (f.demand && !f.walk && !f.done && (w.tick >= f.demand || (f.walked && w.tick > f.walked + 1 && near && b.action?.type !== 'walk_to')) ) {
+    f.hold = false;
     const win = rnd(w) < 0.55;
     if (win) {
       w.cabin.storage.food += 1;

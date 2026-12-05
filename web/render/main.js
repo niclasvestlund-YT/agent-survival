@@ -819,7 +819,7 @@ async function showReport(force) {
       (r.lines?.length
         ? r.lines
             .filter((l) => !(r.dramatic && l.text === r.dramatic.text))
-            .map((l, i) => `<p class="k-${KI[l.kind] || 'quiet'}">${esc(l.text)}${bec(l.because)}${validWhere(l.where) ? `<button class="btn" data-line="${i}">▶ Show</button>` : ''}</p>`)
+            .map((l, i) => `<p class="k-${KI[l.kind] || 'quiet'}" title="${esc(typeof l.because === 'string' ? l.because : l.because?.what || '')}">${l.time ? `<b class="t">${esc(l.time)}</b> ` : ''}${esc(l.text)}${validWhere(l.where) ? `<button class="btn" data-line="${i}">▶ Show</button>` : ''}</p>`)
             .join('')
         : String(r.report || 'Not much happened.')
             .split(/\n+/)
@@ -827,7 +827,7 @@ async function showReport(force) {
             .map((s) => `<p>${esc(s)}</p>`)
             .join(''));
     const th = r.thread
-      ? `<div class="thread"><b>Bosse is waiting for your answer:</b> ${esc(r.thread.text)}${r.thread.expiresClock ? `<small>Reply before ${esc(String(r.thread.expiresClock))}</small>` : ''}${r.thread.stakes?.answer ? `<small class="yes">If answered: ${esc(r.thread.stakes.answer)}</small>` : ''}${r.thread.stakes?.ignore ? `<small class="no">If ignored: ${esc(r.thread.stakes.ignore)}</small>` : ''}</div>`
+      ? `<div class="thread"><b>${esc(r.thread.title || 'Bosse asks')}</b> <span class="cd"><img src="${A}icons/Hourglass.png" alt="">${esc(String(r.thread.expiresClock || '').replace(/^.*?(\d\d:\d\d)$/, '$1'))}</span><div title="${esc(r.thread.text)}">${esc(r.thread.short || brief(r.thread.text, 12))}</div></div>`
       : '';
     const displayLines = (r.lines || []).filter((l) => !(r.dramatic && l.text === r.dramatic.text));
     const moments = (r.moments?.filter((m) => validWhere(m.where)).length ? r.moments : displayLines.filter((l) => validWhere(l.where)).slice(0, 3)).filter((m) => validWhere(m.where));

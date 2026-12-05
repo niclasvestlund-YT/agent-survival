@@ -188,3 +188,4 @@ body.building #dilemmaBanner,body.building #eventControls,body.building #quest{d
 #chat #log{cursor:pointer}#chat.collapsed #log{max-height:none;overflow:hidden}#chat.collapsed #log p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
 #upgrades{gap:8px;align-items:center}
 @media (min-width:901px){#buildBar{left:470px;transform:none;max-width:420px}}
+.paper .t{color:#7a5a2f}.paper .thread .cd img{width:14px;height:14px;vertical-align:-2px}

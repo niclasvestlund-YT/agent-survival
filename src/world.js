@@ -177,9 +177,9 @@ export async function readReport(w) {
     });
   if (progress) lines.push({ text: progress, because: 'the caravan arrives at ' + w.goal.arrivesClock, kind: 'goal', source: 'template', tick: w.tick });
   let dramatic = events.find((e) => e.dramatic)?.dramatic || null;
-  lines = lines.map(line => { const event = events.find(e => e.text === line.text || e.sv === line.text || e.because === line.because); return { ...line, tick: line.tick ?? event?.tick, where: line.where ?? event?.where }; });
+  lines = lines.map(line => { const event = events.find(e => e.text === line.text || e.sv === line.text || e.because === line.because); const tk = line.tick ?? event?.tick; return { ...line, tick: tk, time: tk != null ? clock(tk).replace(/^.*?(\d\d:\d\d)$/, '$1') : undefined, where: line.where ?? event?.where }; });
   const moments = events.filter(e => e.where && ['raid', 'thread', 'caravan', 'consequence', 'decision'].includes(e.kind)).slice(-3).map(e => ({ tick:e.tick, where:e.where, label:e.text || e.sv || e.what }));
-  return { ...r, lines, report: lines.map((x) => x.text).join('\n'), thread, dramatic, moments };
+  return { ...r, lines, report: lines.map((x) => (x.time ? `${x.time} ` : '') + x.text).join('\n'), thread, dramatic, moments };
 }
 export function catchup(w, ms) {
   // The world only runs while the player has been around within the freeze window (see pace.js).
