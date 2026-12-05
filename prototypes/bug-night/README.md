@@ -3,6 +3,7 @@
 A tower-defence / survivor-crew prototype next to the main game. Direct control, almost no text.
 
 **Run:** `npm run bugnight` then open http://localhost:8820/ (or `node prototypes/bug-night/serve.mjs`). Desktop first; tap works too.
+**Static build / Vercel:** `node scripts/bugnight-site.mjs /workspace/bugnight-site` writes a relative-path static site (no build step); live test link https://bug-night.vercel.app/
 **Tune/verify:** `npm run bugnight:bot` (idle vs casual vs active bots, seeds 1-8) and `npm test` (test/bugnight.test.js).
 
 ## Play

@@ -1,0 +1,20 @@
+// Static site for Bug Night with relative paths. node scripts/bugnight-site.mjs [outDir]  (default /workspace/bugnight-site)
+import fs from 'node:fs';
+import path from 'node:path';
+const root = process.cwd(), out = path.resolve(process.argv[2] || '/workspace/bugnight-site');
+const src = path.join(root, 'prototypes/bug-night'), ar = path.join(root, 'web/render/assets');
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
+const rw = (s) => s.replaceAll("'/render/map.js'", "'./map.js'").replaceAll("'/render/assets/'", "'./assets/'").replaceAll('/render/assets/', './assets/').replaceAll("import('/bot.mjs')", "import('./bot.mjs')");
+for (const f of ['index.html', 'game.js', 'sim.js', 'bot.mjs']) fs.writeFileSync(path.join(out, f), rw(fs.readFileSync(path.join(src, f), 'utf8')));
+fs.copyFileSync(path.join(root, 'web/render/map.js'), path.join(out, 'map.js'));
+const copy = (rel) => { fs.mkdirSync(path.dirname(path.join(out, 'assets', rel)), { recursive: true }); fs.copyFileSync(path.join(ar, rel), path.join(out, 'assets', rel)); };
+for (const n of ['Hunter', 'Noble', 'Cavegirl2', 'Villager2', 'Monk', 'Villager', 'Shadow']) copy(`chars/${n}.png`);
+for (const n of ['Hunter', 'Noble', 'Cavegirl2', 'Villager2', 'Monk', 'Villager']) copy(`chars/${n}_face.png`);
+for (const n of ['TilesetFloor', 'TilesetWater', 'TilesetNature']) copy(`tiles/${n}.png`);
+copy('fx/Fire.png'); copy('ui/NormalFont.ttf');
+for (const n of ['raid', 'horn', 'success', 'fail', 'axe', 'pickaxe', 'ui-click', 'campfire']) copy(`audio/${n}.ogg`);
+for (const f of fs.readdirSync(ar)) if (f.startsWith('LICENSE')) fs.copyFileSync(path.join(ar, f), path.join(out, 'assets', f));
+for (const f of fs.readdirSync(path.join(ar, 'audio'))) if (f.startsWith('LICENSE')) fs.copyFileSync(path.join(ar, 'audio', f), path.join(out, 'assets', f));
+fs.writeFileSync(path.join(out, 'vercel.json'), JSON.stringify({ cleanUrls: true, headers: [{ source: '/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=300' }] }] }, null, 2));
+console.log('built', out);
