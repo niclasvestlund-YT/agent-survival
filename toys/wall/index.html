@@ -1,0 +1,240 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Wall</title>
+<style>html,body{margin:0;height:100%;background:#1a1b1f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+body{display:flex;align-items:center;justify-content:center}canvas{image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair;touch-action:none;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// WALL: drag to draw walls. A swarm streams to your base; the base zaps chains of them. Funnel them into a line.
+const W = 480, H = 272, C = 8, GW = W / C, GH = H / C;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W; cv.height = H;
+function fit() { let s = Math.min(innerWidth / W, innerHeight / H); if (s >= 2) s = Math.floor(s); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; }
+addEventListener('resize', fit); fit();
+
+// ---------- audio ----------
+let AC = null, master = null;
+function audio() { if (AC) return AC; try { AC = new (window.AudioContext || window.webkitAudioContext)(); const comp = AC.createDynamicsCompressor(); master = AC.createGain(); master.gain.value = 0.55; master.connect(comp); comp.connect(AC.destination); } catch (e) {} return AC; }
+const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const note = (i) => 220 * Math.pow(2, PENT[Math.min(PENT.length - 1, i)] / 12);
+function tone(f, d = 0.1, type = 'sine', v = 0.15, slide = 0, delay = 0) {
+  if (!AC || AC.state !== 'running') return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d = 0.15, v = 0.15, f0 = 3000, f1 = 300) {
+  if (!AC || AC.state !== 'running') return; const t = AC.currentTime, n = AC.sampleRate * d, b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0);
+  for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'lowpass';
+  fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(master); s.start(t);
+}
+const sfx = {
+  draw: (n) => tone(260 + Math.min(n, 40) * 9, 0.05, 'triangle', 0.07),
+  pop: (k) => { tone(note(k), 0.16, 'sine', 0.13); tone(note(k) * 2, 0.08, 'triangle', 0.04); },
+  zap: () => { noise(0.22, 0.2, 5000, 400); tone(900, 0.18, 'sawtooth', 0.06, -700); },
+  hit: () => { tone(90, 0.2, 'sine', 0.3, -40); noise(0.12, 0.12, 900, 120); },
+  crunch: () => noise(0.06, 0.05, 1500, 300),
+  wallBreak: () => { noise(0.2, 0.18, 2200, 150); tone(140, 0.15, 'square', 0.05, -60); },
+  wave: () => { tone(196, 0.35, 'sawtooth', 0.08, 0, 0); tone(262, 0.5, 'sawtooth', 0.08, 0, 0.18); },
+  clear: () => { [0, 2, 4, 5].forEach((k, i) => tone(note(k + 3), 0.25, 'triangle', 0.1, 0, i * 0.09)); },
+  boom: () => { noise(0.9, 0.4, 1800, 60); tone(70, 0.8, 'sine', 0.4, -45); },
+};
+
+// ---------- state ----------
+let seed = 7; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const BASE = { x: W / 2, y: H / 2, hp: 10, max: 10, pulse: 0, zap: 0 };
+const baseCells = new Set(); for (let y = -2; y <= 1; y++) for (let x = -2; x <= 1; x++) baseCells.add((Math.floor(BASE.y / C) + y) * GW + Math.floor(BASE.x / C) + x);
+let walls = new Map(), crits = [], parts = [], bolts = [], rings = [], splats = [], shake = 0, flash = 0, ink = 80, INK = 80, t = 0;
+let wave = 0, phase = 'break', phaseT = 1.6, queue = [], waveSides = ['W'], best = Number(localStorage.getItem('wallBest') || 0), dead = 0, field = null, dirty = true, fieldT = 0, combo = 0, comboT = 0, hintT = 0, drewOnce = false, slow = 1;
+const idx = (x, y) => y * GW + x, inb = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH;
+
+// ---------- field ----------
+function computeField() {
+  const d = new Float64Array(GW * GH).fill(1e9), open = [];
+  for (const k of baseCells) { d[k] = 0; open.push([0, k]); }
+  const heap = []; const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  open.forEach(push);
+  while (heap.length) {
+    const [c, k] = pop(); if (c > d[k]) continue; const x = k % GW, y = (k / GW) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const nk = idx(nx, ny);
+      if (dx && dy && (walls.has(idx(x + dx, y)) || walls.has(idx(x, y + dy)))) continue;
+      const w = walls.get(nk), nd = c + (dx && dy ? 1.41 : 1) + (w ? 9 + w.hp / 6 : 0);
+      if (nd < d[nk]) { d[nk] = nd; push([nd, nk]); }
+    }
+  }
+  field = d; dirty = false;
+}
+function stepDir(x, y) {
+  const cx = Math.max(0, Math.min(GW - 1, Math.floor(x / C))), cy = Math.max(0, Math.min(GH - 1, Math.floor(y / C))); let best = null, bd = field[idx(cx, cy)];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (!inb(nx, ny)) continue;
+    if (dx && dy && (walls.has(idx(cx + dx, cy)) || walls.has(idx(cx, cy + dy)))) continue;
+    const v = field[idx(nx, ny)]; if (v < bd) { bd = v; best = [nx, ny]; }
+  }
+  return best;
+}
+
+// ---------- drawing walls ----------
+let drawing = false, lastCell = null, drawn = 0;
+function putWall(x, y) {
+  if (!inb(x, y)) return false; const k = idx(x, y); if (walls.has(k) || baseCells.has(k) || ink < 1) return false;
+  if (crits.some((c) => Math.abs(c.x / C - x - 0.5) < 0.6 && Math.abs(c.y / C - y - 0.5) < 0.6 && false)) return false;
+  ink -= 1; walls.set(k, { x, y, hp: 36, max: 36, life: 26, pop: 0 }); dirty = true; drawn++;
+  for (let i = 0; i < 3; i++) parts.push({ x: x * C + 4, y: y * C + 6, vx: (rnd() - 0.5) * 40, vy: -rnd() * 30, t: 0.4, c: '#a98558', s: 1 });
+  sfx.draw(drawn % 40); return true;
+}
+function line(a, b) { let x0 = a[0], y0 = a[1]; const x1 = b[0], y1 = b[1], dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy; for (;;) { putWall(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+const toCell = (e) => { const r = cv.getBoundingClientRect(); return [Math.floor(((e.clientX - r.left) / r.width) * GW), Math.floor(((e.clientY - r.top) / r.height) * GH)]; };
+cv.addEventListener('pointerdown', (e) => { audio(); if (AC && AC.state !== 'running') AC.resume(); cv.setPointerCapture(e.pointerId); drawing = true; drawn = 0; drewOnce = true; lastCell = toCell(e); putWall(...lastCell); e.preventDefault(); });
+cv.addEventListener('pointermove', (e) => { if (!drawing) return; const c = toCell(e); if (lastCell) line(lastCell, c); lastCell = c; });
+addEventListener('pointerup', () => { drawing = false; lastCell = null; });
+addEventListener('pointercancel', () => { drawing = false; });
+
+// ---------- waves ----------
+const SIDES = ['W', 'N', 'E', 'S'];
+function planWave() {
+  wave++; const n = wave, count = Math.round(6 + 4 * n + Math.pow(n, 1.45));
+  waveSides = n < 3 ? ['W'] : n < 5 ? ['W', 'N'] : (() => { const s = []; const k = 1 + Math.floor(rnd() * 2) + (n > 7 ? 1 : 0); while (s.length < Math.min(k, 3)) { const q = SIDES[Math.floor(rnd() * 4)]; if (!s.includes(q)) s.push(q); } return s; })();
+  queue = []; const span = 4 + Math.min(14, n * 1.2);
+  for (let i = 0; i < count; i++) { const kind = n >= 4 && i % 9 === 8 ? 'tank' : n >= 2 && i % 4 === 3 ? 'runner' : 'grunt'; queue.push({ at: (i / count) * span + rnd() * 0.3, kind, side: waveSides[i % waveSides.length] }); }
+  queue.sort((a, b) => a.at - b.at); phase = 'wave'; phaseT = 0; sfx.wave(); shake = Math.max(shake, 0.1);
+}
+function spawn(q) {
+  let x, y; const a = rnd();
+  if (q.side === 'W') { x = -4; y = 14 + a * (H - 28); } else if (q.side === 'E') { x = W + 4; y = 14 + a * (H - 28); } else if (q.side === 'N') { x = 14 + a * (W - 28); y = -4; } else { x = 14 + a * (W - 28); y = H + 4; }
+  const K = { grunt: { hp: 1, sp: 20, r: 3, c: '#7f8a3e', dmg: 4, gn: 7 }, runner: { hp: 1, sp: 34, r: 2.6, c: '#b5623a', dmg: 3, gn: 5 }, tank: { hp: 4, sp: 13, r: 4.6, c: '#6a6d73', dmg: 12, gn: 22 } }[q.kind];
+  crits.push({ x, y, vx: 0, vy: 0, kind: q.kind, ...K, hpMax: K.hp, ph: rnd() * 6.28, face: 0, flash: 0, gnaw: 0, id: Math.random() });
+}
+
+// ---------- zap ----------
+function zapNow() {
+  const R = 84; let tgt = null, bd = R;
+  for (const c of crits) { const d = Math.hypot(c.x - BASE.x, c.y - BASE.y); if (d < bd) { bd = d; tgt = c; } }
+  if (!tgt) return false;
+  const chain = [tgt], hit = new Set([tgt]); let cur = tgt; const jumps = 2 + Math.floor(wave / 4);
+  for (let j = 0; j < jumps; j++) { let nb = null, nd = 30; for (const c of crits) { if (hit.has(c)) continue; const d = Math.hypot(c.x - cur.x, c.y - cur.y); if (d < nd) { nd = d; nb = c; } } if (!nb) break; chain.push(nb); hit.add(nb); cur = nb; }
+  const pts = [[BASE.x, BASE.y - 6], ...chain.map((c) => [c.x, c.y])];
+  bolts.push({ pts, t: 0.2 }); sfx.zap(); BASE.pulse = 1; shake = Math.max(shake, 0.07 + chain.length * 0.03); flash = Math.max(flash, 0.12);
+  for (const c of chain) { c.hp -= 1; c.flash = 0.15; if (c.hp <= 0) kill(c); }
+  return true;
+}
+function kill(c) {
+  if (c.dead) return; c.dead = true; dead++;
+  combo++; comboT = 0.7; sfx.pop(Math.min(combo - 1, 10));
+  splats.push({ x: c.x, y: c.y, c: c.c, r: c.r + 1, t: 5 });
+  rings.push({ x: c.x, y: c.y, r: 2, t: 0.25, c: '#fff' });
+  const n = c.kind === 'tank' ? 16 : 7; for (let i = 0; i < n; i++) { const a = rnd() * 6.28, s = 20 + rnd() * 60; parts.push({ x: c.x, y: c.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0.35 + rnd() * 0.3, c: rnd() < 0.5 ? c.c : '#ffcf70', s: rnd() < 0.3 ? 2 : 1 }); }
+  if (c.kind === 'tank') { shake = Math.max(shake, 0.3); slow = 0.35; }
+}
+
+// ---------- sim ----------
+function step(dt) {
+  t += dt; fieldT -= dt; ink = Math.min(INK, ink + 7 * dt); comboT -= dt; if (comboT <= 0) combo = 0; slow += (1 - slow) * Math.min(1, dt * 4);
+  if (BASE.hp <= 0) { phaseT -= dt; if (phaseT <= 0) restart(); } else {
+    if (phase === 'break') { phaseT -= dt; if (phaseT <= 0) planWave(); }
+    else { phaseT += dt; while (queue.length && queue[0].at <= phaseT) spawn(queue.shift()); if (!queue.length && !crits.length) { phase = 'break'; phaseT = 2.2; if (wave > best) { best = wave; localStorage.setItem('wallBest', best); } sfx.clear(); rings.push({ x: BASE.x, y: BASE.y, r: 6, t: 0.8, c: '#ffcf70', big: 1 }); BASE.hp = Math.min(BASE.max, BASE.hp + 1); } }
+  }
+  for (const [k, w] of walls) { w.life -= dt; w.pop = Math.max(0, w.pop - dt * 5); if (w.hp <= 0 || w.life <= 0) { walls.delete(k); dirty = true; if (w.hp <= 0) { sfx.wallBreak(); shake = Math.max(shake, 0.12); } for (let i = 0; i < 6; i++) parts.push({ x: w.x * C + 4, y: w.y * C + 4, vx: (rnd() - 0.5) * 70, vy: -rnd() * 50, t: 0.5, c: i % 2 ? '#8b6b47' : '#4a3826', s: 2 }); } }
+  if (dirty && fieldT <= 0) { computeField(); fieldT = 0.08; } if (!field) computeField();
+  // spatial hash
+  const cell = 8, hash = new Map(); for (const c of crits) { const k = Math.floor(c.x / cell) + ',' + Math.floor(c.y / cell); (hash.get(k) || hash.set(k, []).get(k)).push(c); }
+  for (const c of crits) {
+    if (c.dead) continue; c.flash = Math.max(0, c.flash - dt); const dB = Math.hypot(c.x - BASE.x, c.y - BASE.y);
+    if (dB < 15) { c.vx *= 0.8; c.vy *= 0.8; BASE.hp -= c.dmg * 0.3 * dt; if (rnd() < dt * 3) { shake = Math.max(shake, 0.12); sfx.hit(); BASE.pulse = -1; } if (BASE.hp <= 0) explode(); continue; }
+    const nx = stepDir(c.x, c.y); let dx = 0, dy = 0, gnawing = false;
+    if (nx) {
+      const tx = (nx[0] + 0.5) * C, ty = (nx[1] + 0.5) * C, l = Math.hypot(tx - c.x, ty - c.y) || 1; dx = (tx - c.x) / l; dy = (ty - c.y) / l;
+      const w = walls.get(idx(nx[0], nx[1]));
+      if (w && Math.hypot(tx - c.x, ty - c.y) < C * 1.25) { gnawing = true; w.hp -= c.gn * dt; if (rnd() < dt * 8) { sfx.crunch(); parts.push({ x: tx, y: ty, vx: (rnd() - 0.5) * 30, vy: -rnd() * 30, t: 0.3, c: '#a98558', s: 1 }); } }
+    }
+    const k0 = Math.floor(c.x / cell), k1 = Math.floor(c.y / cell); let sx = 0, sy = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const arr = hash.get(k0 + a + ',' + (k1 + b)); if (!arr) continue; for (const o of arr) { if (o === c || o.dead) continue; const ddx = c.x - o.x, ddy = c.y - o.y, d = Math.hypot(ddx, ddy), rr = c.r + o.r + 0.6; if (d < rr && d > 0.001) { const f = (rr - d) / rr; sx += (ddx / d) * f; sy += (ddy / d) * f; } } }
+    const sp = gnawing ? 0 : c.sp * (c.kind === 'runner' ? 1 : 1);
+    c.vx += (dx * sp + sx * 55 - c.vx) * Math.min(1, dt * 7); c.vy += (dy * sp + sy * 55 - c.vy) * Math.min(1, dt * 7);
+    const mx = c.x + c.vx * dt, my = c.y + c.vy * dt;
+    if (!walls.has(idx(Math.floor(mx / C), Math.floor(c.y / C)))) c.x = mx; else c.vx *= -0.2;
+    if (!walls.has(idx(Math.floor(c.x / C), Math.floor(my / C)))) c.y = my; else c.vy *= -0.2;
+    c.ph += dt * (gnawing ? 18 : 10); if (Math.hypot(c.vx, c.vy) > 3) c.face = Math.atan2(c.vy, c.vx);
+  }
+  crits = crits.filter((c) => !c.dead);
+  BASE.zap -= dt; if (BASE.zap <= 0 && zapNow()) BASE.zap = Math.max(0.8, 1.5 - wave * 0.03); else if (BASE.zap <= 0) BASE.zap = 0.05;
+  BASE.pulse *= Math.pow(0.0005, dt);
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; p.t -= dt; } parts = parts.filter((p) => p.t > 0);
+  for (const b of bolts) b.t -= dt; bolts = bolts.filter((b) => b.t > 0);
+  for (const r of rings) { r.t -= dt; r.r += (r.big ? 90 : 30) * dt; } rings = rings.filter((r) => r.t > 0);
+  for (const s of splats) s.t -= dt; splats = splats.filter((s) => s.t > 0);
+  shake = Math.max(0, shake - dt * 1.8); flash = Math.max(0, flash - dt * 1.5);
+}
+function explode() {
+  sfx.boom(); shake = 1; flash = 0.7; slow = 0.25; phaseT = 2.4; BASE.hp = 0;
+  for (let i = 0; i < 70; i++) { const a = rnd() * 6.28, s = 30 + rnd() * 130; parts.push({ x: BASE.x, y: BASE.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, t: 0.8 + rnd() * 0.8, c: ['#6b5a49', '#7a4a32', '#e8772e', '#ffcf70'][i % 4], s: 2 }); }
+  crits.forEach((c) => { c.vx *= -3; c.vy *= -3; });
+}
+function restart() { walls.clear(); crits = []; queue = []; wave = 0; BASE.hp = BASE.max; ink = INK; phase = 'break'; phaseT = 1.4; dirty = true; combo = 0; splats = []; bolts = []; }
+
+// ---------- render ----------
+// Palette (60 / 30 / 10): dusk ash ground, weathered wood + rusted iron, ember orange accents. Cool ambient, warm light only at the base.
+const PAL = { g1: '#43464a', g2: '#464a4e', speck: '#4f4c47', wood: '#8b6b47', woodHi: '#a98558', woodLo: '#4a3826', ash: '#4d4743', ember: '#e8772e', emberHi: '#ffcf70', iron: '#5d5f63', rust: '#7a4a32' };
+const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+function disc(x, y, r, c) { ctx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r - j * j + 0.5)); ctx.fillRect(x - w, y + j, w * 2 + 1, 1); } }
+function shadow(x, y, rx, a = 0.38) { ctx.fillStyle = 'rgba(8,8,12,' + a + ')'; x = Math.round(x); y = Math.round(y); rx = Math.max(2, Math.round(rx)); ctx.fillRect(x - rx, y, rx * 2, 1); ctx.fillRect(x - rx + 1, y - 1, rx * 2 - 2, 3); ctx.fillStyle = 'rgba(8,8,12,' + a * 0.5 + ')'; ctx.fillRect(x - rx - 1, y, rx * 2 + 2, 1); }
+const lerpC = (a, b, k) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const ground = document.createElement('canvas'); ground.width = W; ground.height = H;
+(() => { const g = ground.getContext('2d'); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { g.fillStyle = (x + y) % 2 ? PAL.g1 : PAL.g2; g.fillRect(x * C, y * C, C, C); const h = (x * 7 + y * 13) % 17; if (h === 0) { g.fillStyle = PAL.speck; g.fillRect(x * C + 3, y * C + 4, 2, 1); } if (h === 5) { g.fillStyle = '#35322f'; g.fillRect(x * C + 1, y * C + 2, 3, 2); } } })();
+function render() {
+  const sx = Math.round((Math.random() - 0.5) * shake * 7), sy = Math.round((Math.random() - 0.5) * shake * 7);
+  ctx.setTransform(1, 0, 0, 1, sx, sy); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(ground, 0, 0);
+  for (const s of splats) { ctx.globalAlpha = Math.min(0.55, s.t * 0.2); disc(s.x, s.y, Math.round(s.r), lerpC(s.c, '#1a1a1a', 0.55)); } ctx.globalAlpha = 1;
+  if (phase === 'break' || phaseT < 2) { const pulse = 0.5 + 0.5 * Math.sin(t * 8); for (const side of (phase === 'break' ? predictSides() : waveSides)) { ctx.globalAlpha = 0.3 + 0.35 * pulse; const c = PAL.ember, o = t * 20 % 8; if (side === 'W') for (let i = 0; i < 5; i++) rect(2 + o, 60 + i * 30, 8, 2, c); if (side === 'E') for (let i = 0; i < 5; i++) rect(W - 10 - o, 60 + i * 30, 8, 2, c); if (side === 'N') for (let i = 0; i < 8; i++) rect(60 + i * 50, 2 + o, 2, 8, c); if (side === 'S') for (let i = 0; i < 8; i++) rect(60 + i * 50, H - 10 - o, 2, 8, c); } ctx.globalAlpha = 1; }
+  const pr = 92 + BASE.pulse * 4; ctx.strokeStyle = 'rgba(232,119,46,' + (0.1 + Math.max(0, BASE.pulse) * 0.3) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(BASE.x, BASE.y, pr, 0, 7); ctx.stroke();
+  // walls: weathered planks, rotting to ash as they expire
+  for (const w of walls.values()) {
+    const x = w.x * C, y = w.y * C, life = Math.min(1, w.life / 6), hp = w.hp / w.max, k = 1 - Math.min(life, hp * 1.2), sc = 1 + w.pop * 0.4;
+    const s = Math.round(C * sc), o = Math.round((s - C) / 2);
+    shadow(x + C / 2, y + C + 1, C * 0.62, 0.4);
+    rect(x - o, y - o + 2, s, s - 1, lerpC(PAL.woodLo, '#2a2623', k)); rect(x - o, y - o, s, s - 1, lerpC(PAL.wood, PAL.ash, k)); rect(x - o, y - o, s, 2, lerpC(PAL.woodHi, '#5d5651', k));
+    rect(x - o + 1, y - o + 4, s - 2, 1, 'rgba(0,0,0,0.22)'); rect(x - o + 2, y - o + 1, 1, 1, PAL.iron); rect(x - o + s - 3, y - o + 1, 1, 1, PAL.iron);
+    if (hp < 0.5) rect(x + 3, y + 2, 1, 5, 'rgba(0,0,0,0.4)');
+  }
+  // base: timber shelter with a rusted roof, lantern window and brazier
+  const bx = Math.round(BASE.x), by = Math.round(BASE.y);
+  if (BASE.hp > 0) {
+    shadow(bx, by + 11, 14, 0.5); rect(bx - 10, by - 4, 20, 14, '#6b5a49'); rect(bx - 10, by - 4, 20, 2, '#85705a'); rect(bx - 10, by + 8, 20, 2, '#4a3d31');
+    for (let i = 0; i < 8; i++) rect(bx - 12 + i * 1.5, by - 12 + i, 24 - i * 3, 1, i % 2 ? PAL.rust : '#8a5a3c'); rect(bx - 12, by - 5, 24, 2, '#5a3626'); rect(bx + 5, by - 16, 3, 5, PAL.iron);
+    rect(bx - 3, by + 2, 6, 8, '#3b2f26'); const fl = 0.7 + 0.3 * Math.sin(t * 9) + Math.max(0, BASE.pulse) * 0.5; rect(bx + 4, by - 1, 5, 4, lerpC('#b8651f', PAL.emberHi, Math.min(1, fl * 0.7)));
+    const fy = by + 15; shadow(bx - 17, fy + 3, 4, 0.4); rect(bx - 20, fy - 2, 6, 3, PAL.iron); const f = Math.sin(t * 12) * 1; rect(bx - 19, fy - 6 + f * 0.3, 4, 4, PAL.ember); rect(bx - 18, fy - 8, 2, 3, PAL.emberHi);
+    for (let i = 0; i < BASE.max; i++) rect(bx - 15 + i * 3, by - 24, 2, 2, i < BASE.hp ? '#c8452e' : '#3a3030');
+  }
+  for (const c of crits) {
+    const bob = Math.sin(c.ph) * 0.7, sq = 1 + Math.sin(c.ph * 2) * 0.12, r = Math.round(c.r * sq);
+    shadow(c.x, c.y + c.r + 0.5, c.r * 1.05, 0.42);
+    disc(c.x, c.y + bob, r, c.flash > 0 ? '#fff4dc' : c.c); if (c.flash <= 0) { disc(c.x - 1, c.y + bob - 1, Math.max(1, r - 2), lerpC(c.c, '#ffffff', 0.18)); rect(c.x - r + 1, c.y + bob + r - 2, r * 2 - 1, 1, 'rgba(0,0,0,0.25)'); }
+    const ex = Math.cos(c.face) * 1.2, ey = Math.sin(c.face) * 0.8; rect(c.x - 2 + ex, c.y + bob - 1 + ey, 1.4, 1.6, PAL.emberHi); rect(c.x + 1 + ex, c.y + bob - 1 + ey, 1.4, 1.6, PAL.emberHi);
+    if (c.kind === 'tank' && c.hp < c.hpMax) rect(c.x - 4, c.y - c.r - 4, 8 * (c.hp / c.hpMax), 1, PAL.ember);
+  }
+  for (const b of bolts) { const a = Math.min(1, b.t * 8); ctx.globalAlpha = a; ctx.lineJoin = 'round'; for (const [w, col] of [[4, 'rgba(232,119,46,0.45)'], [2, '#ffb347'], [1, '#fff4dc']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else { const [px, py] = b.pts[i - 1]; ctx.lineTo((px + x) / 2 + (Math.random() - 0.5) * 8, (py + y) / 2 + (Math.random() - 0.5) * 8); ctx.lineTo(x + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 3); } }); ctx.stroke(); } } ctx.globalAlpha = 1;
+  for (const r of rings) { ctx.globalAlpha = Math.min(1, r.t * 3); ctx.strokeStyle = r.c === '#5ce1e6' ? PAL.emberHi : r.c; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
+  for (const p of parts) { ctx.globalAlpha = Math.min(1, p.t * 3); rect(p.x, p.y, p.s, p.s, p.c); } ctx.globalAlpha = 1;
+  // lighting: cool dusk everywhere, warm light only at the base fire and the bolts
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#b4bccc'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter'; const wg = ctx.createRadialGradient(BASE.x - 17, BASE.y + 12, 2, BASE.x - 8, BASE.y + 8, 95 + BASE.pulse * 14);
+  const fl2 = 0.3 + 0.04 * Math.sin(t * 11) + Math.max(0, BASE.pulse) * 0.18; wg.addColorStop(0, 'rgba(255,170,80,' + fl2 + ')'); wg.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,7,12,0.38)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  if (flash > 0) { ctx.fillStyle = 'rgba(255,225,180,' + flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
+  // hud: wave pips top-left, best top-right, ink at the bottom (ember orange on dark iron, same family as the world)
+  for (let i = 0; i < Math.min(wave - (phase === 'wave' ? 1 : 0), 24); i++) rect(6 + (i % 12) * 5, 6 + Math.floor(i / 12) * 5, 3, 3, '#e8a03c');
+  if (phase === 'wave' && wave <= 24) rect(6 + ((wave - 1) % 12) * 5, 6 + Math.floor((wave - 1) / 12) * 5, 3, 3, Math.sin(t * 10) > 0 ? PAL.emberHi : '#6b4a22');
+  for (let i = 0; i < Math.min(best, 24); i++) rect(W - 6 - ((i % 12) + 1) * 5, 6 + Math.floor(i / 12) * 5, 3, 3, '#5d5f63');
+  rect(W / 2 - 41, H - 8, 82, 5, '#1b1c1f'); rect(W / 2 - 40, H - 7, 80, 3, '#2c2d30'); rect(W / 2 - 40, H - 7, 80 * (ink / INK), 3, ink < 12 ? '#c8452e' : PAL.ember);
+  if (!drewOnce && t > 1.2) { const k = Math.min(1, ((t - 1.2) % 2.4) / 1.6), x0 = 150, y0 = 90, y1 = 190; for (let i = 0; i < k * 14; i++) rect(x0, y0 + (y1 - y0) * (i / 14), 5, 5, 'rgba(169,133,88,0.55)'); shadow(x0 + 2, y0 + (y1 - y0) * k + 6, 4, 0.4); disc(x0 + 2, y0 + (y1 - y0) * k, 4, 'rgba(240,226,200,0.85)'); }
+}
+function predictSides() { return phaseT < 0.01 ? waveSides : (() => { const n = wave + 1; return n < 3 ? ['W'] : n < 5 ? ['W', 'N'] : waveSides; })(); }
+
+let last = performance.now(), acc = 0;
+function loop(now) { const dt = Math.min(0.1, (now - last) / 1000) * slow; last = now; acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } render(); requestAnimationFrame(loop); }
+window.TOY = { crits: () => crits.map((c) => [Math.round(c.x), Math.round(c.y), Math.round(c.vx), Math.round(c.vy), c.kind]), step, put: putWall, state: () => ({ wave, hp: BASE.hp, crits: crits.length, walls: walls.size, dead, ink, phase }), reset: restart, setSeed: (s) => (seed = s), GW, GH, line };
+requestAnimationFrame(loop);
+</script></body></html>
