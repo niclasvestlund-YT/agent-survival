@@ -413,9 +413,33 @@ function overlays(S) {
   if (show) {
     $('#bubbleText').textContent = bubble.text;
     const p = R.screenOf(b.px + 8, b.py - 12);
+    el.dataset.ax = p.x;
     el.style.left = Math.round(p.x) + 'px';
     el.style.top = Math.round(p.y) + 'px';
+    avoidPanels(el, p.x, p.y);
   }
+}
+// Keep the speech bubble off the HUD panels: try to slide it beside, below or above whatever it overlaps.
+const HUD = ['#hero', '#skills', '#clock', '#audioCtrl', '#dilemmaBanner', '#quest', '#mapPanel', '#store', '#chat', '#buildBar', '#eventControls'];
+function avoidPanels(el, x, y) {
+  const w = el.offsetWidth, h = el.offsetHeight, vw = innerWidth, vh = innerHeight;
+  const panels = HUD.map((q) => document.querySelector(q)).filter((n) => n && !n.hidden && n.offsetWidth).map((n) => n.getBoundingClientRect());
+  const box = (cx, cy) => ({ left: cx - w / 2, right: cx + w / 2, top: cy - h, bottom: cy });
+  const hits = (b) => panels.find((r) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top);
+  let b = box(x, y), hit = hits(b);
+  for (let i = 0; hit && i < 6; i++) {
+    const cands = [[hit.right + 8 + w / 2, y], [hit.left - 8 - w / 2, y], [x, hit.bottom + 8 + h], [x, hit.top - 8]];
+    const ok = cands.find(([cx, cy]) => { const c = box(cx, cy); return c.left >= 4 && c.right <= vw - 4 && c.top >= 4 && c.bottom <= vh - 4 && !hits(c); });
+    const pick = ok || cands.find(([cx, cy]) => { const c = box(cx, cy); return c.left >= 4 && c.right <= vw - 4 && c.top >= 4 && c.bottom <= vh - 4; });
+    if (!pick) break;
+    [x, y] = pick;
+    b = box(x, y);
+    hit = hits(b);
+  }
+  el.style.visibility = hit ? 'hidden' : '';
+  el.style.left = Math.round(x) + 'px';
+  el.style.top = Math.round(y) + 'px';
+  el.classList.toggle('detached', Math.abs(x - parseFloat(el.dataset.ax || x)) > 1);
 }
 
 // ---------- minimap ----------
@@ -657,6 +681,7 @@ function hud() {
   const banner = $('#dilemmaBanner');
   const bannerHtml = w.thread?.kind === 'dilemma' && !w.season?.over ? threadCard(w.thread, w.tick) : '';
   banner.hidden = !bannerHtml;
+  document.body.classList.toggle('threadOpen', !!bannerHtml);
   if (banner._h !== bannerHtml) { banner.innerHTML = bannerHtml; banner._h = bannerHtml; wireThread(banner); }
   q.hidden = !h;
   if (q._h !== h) {

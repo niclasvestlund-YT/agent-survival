@@ -86,6 +86,7 @@ input{cursor:text}
 #bubble::after{content:'';position:absolute;left:50%;bottom:-21px;margin-left:-6px;border:9px solid transparent;border-top:12px solid #1b2a2a}
 #bubble::before{content:'';position:absolute;left:50%;bottom:-13px;margin-left:-3px;border:6px solid transparent;border-top:8px solid #faf0d6;z-index:1}
 #bubble[hidden]{display:none}
+#bubble.detached::after,#bubble.detached::before{display:none}
 #toast{position:fixed;left:50%;top:92px;transform:translateX(-50%);padding:6px 12px;background:#120c09d0;color:#ffd34d;border:3px solid #000}
 dialog{border:0;padding:0;background:none;max-width:560px;width:calc(100% - 40px)}
 dialog::backdrop{background:#0a0805b0}
@@ -120,7 +121,7 @@ dialog::backdrop{background:#0a0805b0}
 #audioCtrl #muteBtn.off .spk{background:#8a7355}
 #audioCtrl #muteBtn.off::after{content:'';position:absolute;left:6px;top:5px;width:16px;height:2px;background:#ff8f78;transform:rotate(-28deg);box-shadow:0 0 0 1px #120c09}
 #vol{width:72px;height:8px;accent-color:#ffd34d;cursor:pointer}
-#audioHint{position:fixed;left:50%;top:64px;transform:translateX(-50%);color:#ffd34d;text-shadow:0 2px 0 #000;pointer-events:none;z-index:7;font-size:16px}
+#audioHint{position:fixed;left:calc(50% + 150px);top:62px;color:#ffd34d;text-shadow:0 2px 0 #000;pointer-events:none;z-index:7;font-size:16px}
 #audioHint[hidden]{display:none}
 .floater{position:absolute;transform:translate(-50%,-100%);font-size:16px;white-space:nowrap;text-shadow:2px 0 0 #000,-2px 0 0 #000,0 2px 0 #000,0 -2px 0 #000;pointer-events:none;z-index:5}
 .spark{position:absolute;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 1px #0006;z-index:5}
@@ -129,7 +130,7 @@ dialog::backdrop{background:#0a0805b0}
 #quest .thread.urgent,.paper .thread.urgent{outline:3px solid #e0533b;background:#3a1812;animation:urgentpulse 1s ease-in-out infinite;color:#fff3cf}
 #quest .thread.urgent .urgent-tag,.paper .thread.urgent .urgent-tag{color:#ffb347;font-weight:normal}
 @keyframes urgentpulse{50%{filter:brightness(1.25)}}
-@media (max-width:900px){#audioCtrl{left:auto;right:8px;top:52px;border-width:8px;border-image-width:8px}#vol{width:56px}#audioHint{top:88px;font-size:16px}}
+@media (max-width:900px){#audioCtrl{left:auto;right:8px;top:52px;border-width:8px;border-image-width:8px}#vol{width:56px}#audioHint{left:auto;right:8px;top:94px;font-size:14px}}
 
 /* ---- skills panel (plain readable font for long text; pixel font only for headings) ---- */
 .hero-title{font-size:15px;color:#ffd34d;margin-top:2px}
@@ -171,3 +172,5 @@ body.building #dilemmaBanner,body.building #eventControls,body.building #quest{d
 #quest .season{border-top:3px solid #241a14;margin-top:6px;padding-top:6px;font:14px/1.35 system-ui,sans-serif}
 #quest .season h3{font:16px Ninja,monospace;color:#ffd34d}
 #quest .season.died h3{color:#f08a6a}#quest .season.won h3{color:#7fd68a}
+
+@media (max-width:900px){#skills{bottom:196px}#buildBar{bottom:244px;flex-wrap:nowrap;gap:4px;padding:0 4px}#buildBar button{padding:3px 6px}#buildBar .bb-title{font-size:13px}#dilemmaBanner{max-height:calc(100vh - 430px)}body.threadOpen #skills,body.threadOpen #buildBar{display:none}}
