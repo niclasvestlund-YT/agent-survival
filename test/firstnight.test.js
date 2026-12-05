@@ -16,10 +16,10 @@ const state = (w) => JSON.stringify([w.grudge, w.actors[0].rules.trust, w.cabin.
 
 test('a new player starts short of food with Viktor at the gate and a visible warning', () => {
   const w = createWorld(3);
-  assert.equal(w.cabin.storage.food, 1);
+  assert.equal(w.cabin.storage.food, 2);
   assert.match(w.thread.text, /Mira.*scale runs light/);
   assert.equal(w.thread.options.length, 3);
-  assert.ok(w.intro.length === 3);
+  assert.ok(w.intro.length <= 2 && w.intro.every((l) => l.split(/\s+/).length <= 8));
 });
 test('ignore, trade and send away leave visibly different worlds by morning', async () => {
   const [ign, trade, away, count] = [await night(null), await night('trade with Viktor'), await night('send Viktor away'), await night('trade with Viktor and count the food')];

@@ -97,6 +97,7 @@ function offerEvent(where, label) {
   if (!autoCamera.checked || Date.now() - lastDrag < 10000 || replaying || $('#away').open) { $('#showEvent').hidden = false; return; }
   $('#showEvent').hidden = true; visit(where, label);
 }
+$('#log').onclick = () => { logOpen = !logOpen; renderChat(); $('#log').scrollTop = 1e9; };
 $('#showEvent').onclick = () => { if (pendingEvent) visit(pendingEvent.where, pendingEvent.label); $('#showEvent').hidden = true; };
 function observeEvents(w) {
   const events = (w.events || []).filter((e) => ['raid', 'consequence', 'goal'].includes(e.kind) && validWhere(e.where));
@@ -110,9 +111,24 @@ function observeEvents(w) {
   seenEvents = keys; seenThread = threadKey; seenFocus = focusKey;
   if (candidate) offerEvent(candidate.where, candidate.label);
 }
+// Text diet: first sentence, clipped to n words.
+const brief = (text, n = 8) => {
+  const first = String(text || '').trim().split(/(?<=[.!?])\s+/)[0] || '';
+  const ws = first.split(/\s+/);
+  return ws.length <= n ? first : ws.slice(0, n).join(' ').replace(/[,;:]$/, '') + '…';
+};
+const hoursLeft = (left) => (left >= 6 ? Math.ceil(left / 6) + 'h' : left * 10 + 'm');
 function threadCard(t, tick) {
-  const st = t.stakes || {}, left = t.expiresTick != null && Number.isFinite(tick) ? Math.max(0, t.expiresTick - tick) : null;
-  return `<div class="thread ${t.kind === 'dilemma' ? 'dilemma' : ''}">${t.title ? `<strong>${esc(t.title)}</strong>` : ''}<div>${esc(t.text)}</div>${t.expiresClock ? `<small>Reply before ${esc(t.expiresClock)}${left != null ? ` (${Math.floor(left / 6)}h ${left % 6 * 10}m left)` : ''}</small>` : left != null ? `<small>${Math.floor(left / 6)}h ${left % 6 * 10}m left</small>` : ''}${st.answer ? `<small class="yes">If answered: ${esc(st.answer)}</small>` : ''}${st.ignore ? `<small class="no">If ignored: ${esc(st.ignore)}</small>` : ''}<div class="opts">${(t.options || []).map((o) => { const label = typeof o === 'string' ? o : o.label || o.text || o.order || ''; const order = typeof o === 'string' ? o : o.order || o.text || o.label || ''; return `<button data-say="${esc(order)}" title="${esc(o.hint || '')}">› ${esc(label)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`; }).join('')}</div>${validWhere(t.where) ? '<button class="btn" data-show-thread>Show where</button>' : ''}</div>`;
+  const left = t.expiresTick != null && Number.isFinite(tick) ? Math.max(0, t.expiresTick - tick) : null;
+  const tip = [t.expiresClock && `Reply before ${t.expiresClock}`, t.stakes?.ignore && `If ignored: ${t.stakes.ignore}`].filter(Boolean).join('. ');
+  const cd = left != null ? `<span class="cd${left <= 36 ? ' soon' : ''}" title="${esc(tip)}"><img src="${A}icons/Hourglass.png" alt="time left">${hoursLeft(left)}</span>` : '';
+  const opts = (t.options || []).map((o) => {
+    const label = typeof o === 'string' ? o : o.label || o.text || o.order || '';
+    const order = typeof o === 'string' ? o : o.order || o.text || o.label || '';
+    const short = (typeof o === 'object' && o.short) || label.split(/\s+/).slice(0, 4).join(' ');
+    return `<button data-say="${esc(order)}" title="${esc(typeof o === 'object' ? o.hint || label : label)}">${esc(short)}</button>`;
+  }).join('');
+  return `<div class="thread ${t.kind === 'dilemma' ? 'dilemma' : ''}"><div class="th-head">${t.title ? `<strong>${esc(t.title)}</strong>` : '<strong>Bosse asks</strong>'}${cd}${validWhere(t.where) ? '<button class="where" data-show-thread title="Show where" aria-label="Show where">◎</button>' : ''}</div><div class="th-line" title="${esc(t.text)}">${esc(t.short || brief(t.text, 12))}</div>${opts ? `<div class="opts">${opts}</div>` : ''}</div>`;
 }
 function wireThread(root) {
   root.querySelectorAll('[data-say]').forEach((b) => b.onclick = () => send(b.dataset.say));
@@ -411,7 +427,7 @@ function overlays(S) {
   const show = bubble && b && (Date.now() - bubble.at < 45000 || params.get('say'));
   el.hidden = !show;
   if (show) {
-    $('#bubbleText').textContent = bubble.text;
+    $('#bubbleText').textContent = brief(bubble.text, 8);
     const p = R.screenOf(b.px + 8, b.py - 12);
     el.dataset.ax = p.x;
     el.style.left = Math.round(p.x) + 'px';
@@ -625,7 +641,7 @@ function hud() {
     .join('');
   const walls = Math.max(0, Math.min(5, c.walls || 0));
   $('#upgrades').innerHTML =
-    `<span class="on">Wall<span class="pips ${c.strongWalls ? 'stone' : ''}">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < walls ? 'on' : ''}"></i>`).join('')}</span></span><span class="${c.lock ? 'on' : ''}">${c.lock ? 'Lock' : 'No lock'}</span><span class="${c.chest ? 'on' : ''}">${c.chest ? 'Chest' : 'No chest'}</span>${b.axe ? '<span class="on">Axe</span>' : ''}`;
+    `<span class="on" title="Wall level ${walls}"><span class="pips ${c.strongWalls ? 'stone' : ''}">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < walls ? 'on' : ''}"></i>`).join('')}</span></span>${c.lock ? '<span class="on" title="Lock">🔒</span>' : ''}${c.chest ? '<span class="on" title="Chest">📦</span>' : ''}${b.axe ? '<span class="on" title="Axe">🪓</span>' : ''}`;
   // Goal + open thread (fields from the newer API; hidden when absent)
   const q = $('#quest');
   let h = '';
@@ -644,18 +660,18 @@ function hud() {
     const resolved = g.status && g.status !== 'waiting';
     if (!resolved)
       h +=
-        `<h3>${g.name || 'Goal'}</h3>${left != null ? `<small>Arrives ${esc((g.arrivesClock || ''))} (in ${Math.floor(left / 6)} h)</small>` : ''}` +
+        `<h3 title="${esc(g.name || 'Goal')}"><img class="ic" src="${A}icons/Hourglass.png" alt="arrives in">${left != null ? (left >= 144 ? Math.floor(left / 144) + 'd ' + Math.floor((left % 144) / 6) + 'h' : Math.floor(left / 6) + 'h') : ''}</h3>` +
         bars(g, [
           ['Meat', 'food', g.foodHave, g.foodNeeded],
           ['BarIron', 'goods', g.goodsHave, g.goodsNeeded],
         ]);
     else
-      h += `<h3>${g.name || 'Caravan'}${g.outcome === 'full' ? ' · full reward' : g.outcome === 'partial' ? ' · partial' : ' · missed'}</h3>${g.reward ? `<small>${esc(g.reward)}</small>` : ''}`;
+      h += `<h3 title="${esc(g.reward || '')}">${g.outcome === 'full' ? '✔' : g.outcome === 'partial' ? '½' : '✖'} ${esc(g.name || 'Caravan')}</h3>`;
     const nx = g.next || w.nextGoal;
     if (nx) {
       const dl = nx.deadlineTick != null ? Math.max(0, nx.deadlineTick - w.tick) : null;
       h +=
-        `<h3>${esc(nx.name || 'Winter is coming')}</h3><small>${esc(nx.hint || '')}${dl != null ? ` (${Math.floor(dl / 144)} days left)` : ''}</small>` +
+        `<h3 title="${esc((nx.name || 'Winter is coming') + '. ' + (nx.hint || ''))}"><img class="ic" src="${A}icons/Moon.png" alt="winter">${dl != null ? Math.floor(dl / 144) + 'd' : ''}</h3>` +
         bars(nx, [
           ['Meat', 'food', nx.have?.food, nx.needs?.food],
           ['Log', 'wood', nx.have?.firewood, nx.needs?.firewood],
@@ -668,13 +684,15 @@ function hud() {
   if (w.season?.over) {
     const se = w.season;
     h += se.outcome === 'died'
-      ? `<div class="season died"><h3>Bosse has died</h3><div>${esc(se.eulogy?.text || '')}</div><button class="btn" data-newseason>Start a new season</button></div>`
-      : `<div class="season won"><h3>You survived the winter</h3><div>Score <strong>${se.score}</strong> (${Object.entries(se.parts || {}).map(([k, v]) => `${esc(k)} ${v}`).join(', ')})</div><button class="btn" data-newseason>Start a new season</button></div>`;
+      ? `<div class="season died"><h3>Bosse has died</h3><div title="${esc(se.eulogy?.text || '')}">${esc(brief(se.eulogy?.text || '', 14))}</div><button class="btn" data-newseason>Start a new season</button></div>`
+      : `<div class="season won"><h3>You survived the winter</h3><div>Score <strong>${se.score}</strong></div><button class="btn" data-newseason>Start a new season</button></div>`;
   } else if (w.winter) {
     const n = Math.min(w.winter.total || 5, Math.floor((w.tick - w.winter.startTick) / 144) + 1);
     const st = w.cabin?.storage || {}, b0 = w.actors[0].inventory;
     const nd = { wood: 10 + 4 * n, food: 3 + n, wall: Math.min(5, 1 + n) };
-    h += `<div class="season"><h3>Winter, night ${n} of ${w.winter.total || 5}</h3><small>Tonight the cold burns ${nd.wood} wood and ${nd.food} food, and needs wall level ${nd.wall}. We have wood ${(st.wood || 0) + b0.wood}, food ${(st.food || 0) + (st.fish || 0) + b0.food + b0.fish}, wall ${w.cabin?.walls || 0}. The lake is frozen and the axe is slow. It gets worse every night.</small></div>`;
+    const have = { wood: (st.wood || 0) + b0.wood, food: (st.food || 0) + (st.fish || 0) + b0.food + b0.fish };
+    const cell = (icon, h2, need) => `<span class="${h2 >= need ? 'ok' : 'lack'}"><img src="${A}icons/${icon}.png" alt="">${h2}/${need}</span>`;
+    h += `<div class="season" title="Tonight the cold burns ${nd.wood} wood and ${nd.food} food and needs wall level ${nd.wall}."><h3><img class="ic" src="${A}icons/Moon.png" alt="night">${n}/${w.winter.total || 5}</h3><div class="needs">${cell('Log', have.wood, nd.wood)}${cell('Meat', have.food, nd.food)}${cell('Rock', w.cabin?.walls || 0, nd.wall)}</div></div>`;
   }
   h += hPrev;
   if (w.thread) h += threadCard(w.thread, w.tick);
@@ -715,6 +733,7 @@ function hud() {
 }
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let logOpen = false;
 function renderChat() {
   // First minute: Bosse introduces himself in the chat, no tutorial wall.
   const introKey = world?.fn?.id;
@@ -727,13 +746,14 @@ function renderChat() {
   if (!chat.length)
     chat.push({
       k: 'world',
-      text: 'Bosse is listening. Try: "chop wood and build a wall"',
+      text: 'Tell me what to do.',
     });
   while (chat.length > 60) chat.shift();
   localStorage.setItem('artChat', JSON.stringify(chat));
-  const html = chat
-    .slice(-30)
-    .map((m) => `<p class="${m.k} ${m.tone || ''}">${esc(m.text)}</p>`)
+  const shown = logOpen ? chat.slice(-30) : chat.slice(-2);
+  $('#chat').classList.toggle('collapsed', !logOpen);
+  const html = shown
+    .map((m) => `<p class="${m.k} ${m.tone || ''}" title="${esc(m.text)}">${esc(m.k === 'you' ? m.text : brief(m.text, logOpen ? 40 : 10))}</p>`)
     .join('');
   const log = $('#log');
   if (log._h !== html) {

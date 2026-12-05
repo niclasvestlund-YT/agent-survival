@@ -135,7 +135,7 @@ export function seasonStep(w, log, where) {
         text: `Winter night ${n} passed safely because the camp had enough firewood, food and wall (${need.wood} wood, ${need.food} food, wall ${need.wall}).`,
       });
   }
-  if (w.winter && w.tick >= WINTER_END && !w.season) {
+  if (w.winter && w.tick >= WINTER_END && !w.season && b.hp > 0) {
     const { score, parts } = scoreSeason(w);
     const hurt = w.winter.nights.filter((x) => x.damage > 0).length;
     w.season = { over: true, outcome: 'survived', tick: w.tick, score, parts };

@@ -1477,9 +1477,9 @@ function createDilemma(w, forced) {
   w.dilemmaHistory.push(d.id);
   const location = regionsObj('cabin');
   w.thread = { id: `dilemma-${w.tick}`, dilemmaId: d.id, kind: 'dilemma', npc: d.npc,
-    title: d.title, text: d.textFor ? d.textFor(w) : d.text, createdTick: w.tick, expiresTick: w.tick + (d.ttl || 144),
+    title: d.title, text: d.textFor ? d.textFor(w) : d.text, short: d.shortFor ? d.shortFor(w) : d.short || null, createdTick: w.tick, expiresTick: w.tick + (d.ttl || 144),
     expiresClock: clock(w.tick + (d.ttl || 144)), where: location,
-    options: d.options.map(([id,label,order,hint]) => ({ id, label, order, hint: hint + (laterFor(d.id, id)?.hint ? ' ' + laterFor(d.id, id).hint : '') })),
+    options: d.options.map(([id,label,order,hint,,,,short]) => ({ id, label, short: short || null, order, hint: hint + (laterFor(d.id, id)?.hint ? ' ' + laterFor(d.id, id).hint : '') })),
     stakes: { answer: d.fn ? '' : d.options.map(o => o[3] + (laterFor(d.id, o[0])?.hint ? ' ' + laterFor(d.id, o[0]).hint : '')).join(' '), ignore: d.ignore.text + (laterFor(d.id, 'ignore') ? ' It may get worse.' : '') },
     resolvedLast: w.resolvedLast || null };
   log(w, d.npc, 'dilemma appeared', location, { kind:'thread', text: w.thread.text,

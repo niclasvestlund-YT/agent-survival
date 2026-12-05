@@ -174,3 +174,17 @@ body.building #dilemmaBanner,body.building #eventControls,body.building #quest{d
 #quest .season.died h3{color:#f08a6a}#quest .season.won h3{color:#7fd68a}
 
 @media (max-width:900px){#skills{bottom:196px}#buildBar{bottom:244px;flex-wrap:nowrap;gap:4px;padding:0 4px}#buildBar button{padding:3px 6px}#buildBar .bb-title{font-size:13px}#dilemmaBanner{max-height:calc(100vh - 430px)}body.threadOpen #skills,body.threadOpen #buildBar{display:none}}
+/* Text diet: title + one line + short buttons; icons and numbers instead of prose */
+.thread .th-head{display:flex;align-items:center;gap:8px}.thread .th-head strong{flex:1;color:#ffd34d;font-weight:normal;font-size:18px}
+.thread .cd{display:inline-flex;align-items:center;gap:3px;color:#cdb994;font-size:15px;white-space:nowrap}.thread .cd img{width:16px;height:16px;image-rendering:pixelated}.thread .cd.soon{color:#ff8f78}
+.thread .where{border:0;background:none;color:#9fd4ff;padding:0 2px;font-size:18px;cursor:pointer}
+.thread .th-line{margin:4px 0 2px;color:#f7ead0;font-size:16px;line-height:1.2}
+#dilemmaBanner{width:min(330px,calc(100vw - 24px))}
+.dilemma .opts{flex-direction:row;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.dilemma .opts button{flex:1 1 auto;text-align:center;padding:5px 8px;font-size:16px;white-space:nowrap}
+.ic{width:16px;height:16px;vertical-align:-2px;margin-right:4px;image-rendering:pixelated}
+#quest h3{display:flex;align-items:center}
+#quest .needs{display:flex;gap:10px;margin-top:4px}#quest .needs span{display:inline-flex;align-items:center;gap:3px;font-size:15px}#quest .needs img{width:16px;height:16px}
+#quest .needs .ok{color:#a8e08a}#quest .needs .lack{color:#ff8f78}
+#chat #log{cursor:pointer}#chat.collapsed #log{max-height:none;overflow:hidden}#chat.collapsed #log p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+#upgrades{gap:8px;align-items:center}
+@media (min-width:901px){#buildBar{left:470px;transform:none;max-width:420px}}

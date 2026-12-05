@@ -1,7 +1,8 @@
 // Winter before/after: no orders at all (the player is away) vs the scripted diligent player, seeds 1-8.
 //   node scripts/winter-eval.js
 process.env.LLM_DISABLED = '1';
-const { createWorld, tick, queueOrder } = await import('../src/sim.js');
+const { createWorld, tick, queueOrder, setNightPlan } = await import('../src/sim.js');
+const { parseNightPlanText } = await import('../src/nightplan.js');
 const { fallbackOrder } = await import('../src/llm.js');
 const order = async (w, t) => { const p = fallbackOrder(t); return queueOrder(w, p.plan, { ...p.rules, _text: t.toLowerCase() }); };
 const res = {};
@@ -12,7 +13,7 @@ for (const mode of ['none', 'fish-daily', 'diligent']) {
     while (w.tick < 144 * 16 && !w.season) {
       const h = w.tick % 144;
       if (mode !== 'none' && h === 52) await order(w, 'fish');
-      if (mode === 'diligent') { if (h === 70) await order(w, 'chop wood'); if (h === 85) await order(w, 'mine stone'); if (h === 100 && w.cabin.walls < 5) await order(w, 'build a wall'); }
+      if (mode === 'diligent') { if (h === 40 || h === 60 || h === 80) await order(w, 'chop wood'); if (h === 90) await order(w, 'mine stone'); if (h === 100 && w.cabin.walls < 5) await order(w, 'build a wall'); }
       tick(w, 1);
     }
     const hurt = (w.winter?.nights || []).filter((n) => n.damage > 0).length;

@@ -3,7 +3,7 @@
 // nothing) changes the world before the next morning, and Bosse does one thing the player did not order, always with
 // a "because" that traces to the order or to his temperament. Day 2 opens with a thread that wants an answer.
 // All logic lives here; sim.js only calls fnInit / fnStep / fnResolve / fnFollowup.
-const FIRST_FOOD = 1;
+const FIRST_FOOD = 2;
 const FIRST_WOOD = 6;
 const GATE = { x: 10, y: 16 };
 const rnd = (w) => (w.rng = (Math.imul(w.rng, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -28,11 +28,12 @@ export const FIRST_DEF = {
   ttl: 60,
   npc: 'Viktor',
   title: 'Viktor and his sack',
-  text: 'We are down to 1 food. Viktor is at the gate with a sack: 5 food for 3 wood, he says. Mira, walking past, mutters: "His scale runs light. Count it."',
+  short: 'Viktor sells 5 food for 3 wood. Mira: “Count it.”',
+  text: 'We are low on food. Viktor is at the gate with a sack: 5 food for 3 wood, he says. Mira, walking past, mutters: "His scale runs light. Count it."',
   options: [
-    ['refuse', 'Send Viktor away', 'send Viktor away', 'Keep your wood. We stay short of food.', NO_RX, {}, 'I sent Viktor away because you did not trust his scale.'],
-    ['count', 'Trade, but count every piece', 'trade with Viktor and count the food', 'Pay 3 wood; Bosse counts the sack before he accepts it.', COUNT_RX, {}, 'I took Viktor’s sack and counted it because you told me to count.'],
-    ['trade', 'Trade 3 wood for the sack', 'trade with Viktor', 'Pay 3 wood for what Viktor says is 5 food.', TRADE_RX, {}, 'I took Viktor’s deal because you said yes.'],
+    ['refuse', 'Send Viktor away', 'send Viktor away', 'Keep your wood. We stay short of food.', NO_RX, {}, 'I sent Viktor away because you did not trust his scale.', 'Send away'],
+    ['count', 'Trade, but count every piece', 'trade with Viktor and count the food', 'Pay 3 wood; Bosse counts the sack before he accepts it.', COUNT_RX, {}, 'I took Viktor’s sack and counted it because you told me to count.', 'Trade + count'],
+    ['trade', 'Trade 3 wood for the sack', 'trade with Viktor', 'Pay 3 wood for what Viktor says is 5 food.', TRADE_RX, {}, 'I took Viktor’s deal because you said yes.', 'Trade'],
   ],
   ignore: { text: 'Viktor left at dusk because nobody answered him.' },
 };
@@ -43,17 +44,24 @@ const BACK_TEXT = {
   refuse: 'Viktor is back with the same sack, and we are still short of food. Mira says he told Grim what we are missing.',
   ignore: 'Viktor is back with the same sack, and we are still short of food. He remembers that nobody answered him.',
 };
+const SHORT_BACK = {
+  trade: 'Back with a bigger sack. Grim is asking questions.',
+  count: 'Back, sulking. Mira: “He cheats if you stop watching.”',
+  refuse: 'Back. Still hungry. He told Grim.',
+  ignore: 'Back. Still hungry. He remembers.',
+};
 export const BACK_DEF = {
   id: 'fn_back',
   hidden: true,
   fn: true,
   npc: 'Viktor',
   title: 'Viktor is back',
+  shortFor: (w) => SHORT_BACK[w.fn?.branch] || SHORT_BACK.ignore,
   text: BACK_TEXT.ignore,
   textFor: (w) => BACK_TEXT[w.fn?.branch] || BACK_TEXT.ignore,
   options: [
-    ['again', 'Trade again, and count', 'trade with Viktor and count', 'Pay 3 wood, get 3 food.', /\b(?:trade|deal|buy|accept)\b/i, { wood: -3, food: 3 }, 'Viktor sold me 3 food for 3 wood because I traded with him again.'],
-    ['cut', 'Cut Viktor off for good', 'avoid Viktor', 'Bosse avoids Viktor from now on.', /\b(?:avoid|cut|never|refuse|no)\b/i, {}, 'I cut Viktor off because you told me not to deal with him.'],
+    ['again', 'Trade again, and count', 'trade with Viktor and count', 'Pay 3 wood, get 3 food.', /\b(?:trade|deal|buy|accept)\b/i, { wood: -3, food: 3 }, 'Viktor sold me 3 food for 3 wood because I traded with him again.', 'Trade again'],
+    ['cut', 'Cut Viktor off for good', 'avoid Viktor', 'Bosse avoids Viktor from now on.', /\b(?:avoid|cut|never|refuse|no)\b/i, {}, 'I cut Viktor off because you told me not to deal with him.', 'Cut him off'],
   ],
   ignore: { food: -1, text: 'Viktor took 1 food as a fee because nobody answered him.' },
 };
@@ -69,10 +77,9 @@ export function fnInit(w) {
   v.y = GATE.y;
   w.fn = { id: `${w.seed}-${Date.now()}`, branch: null, hold: true };
   w.intro = [
-    'Morning. I am Bosse. I keep this cabin alive, and I keep going when you are not around.',
-    'We are down to 1 food. Viktor is at the gate with a sack, and Mira just warned me about his scale.',
-    'Tell me what to do in plain words, or tap an answer. I mostly do what you say. I am stubborn, though.',
-  ];
+    'I am Bosse. Food is low.',
+    'Viktor sells food. Mira says: careful.',
+];
   return FIRST_DEF;
 }
 export function fnFollowup(w) {
