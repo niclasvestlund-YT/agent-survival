@@ -1,0 +1,5 @@
+Baseline: same driver, same 5 seeds, master's straight-line movement (src/sim.js from master), run in a temp copy.
+Actor-ticks standing on a blocked tile (water/tree/rock/ruin/cliff per web/render/map.js), all 5 actors, 4 days:
+seed101 124 | seed202 174 | seed303 193 | seed404 112 | seed505 134   (total 737)
+With A* (playtest-path): 0 / 0 / 0 / 0 / 0.
+Bosse walking ticks (of 577 samples) old -> new: 104->132, 237->262, 266->300, 60->90, 106->146 (detours cost ~12-45% more walking time).

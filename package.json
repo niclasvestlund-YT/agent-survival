@@ -5,9 +5,10 @@
   "main": "index.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node scripts/smoke.js",
+    "test": "node scripts/smoke.js && node --test test/*.test.js",
     "playtest": "SEED=3 ANSWER=1 LLM_DISABLED=1 node scripts/playtest2.js",
-    "shots": "node scripts/final-shots.js"
+    "shots": "node scripts/final-shots.js",
+    "playtest:critic": "node playtest/run.mjs && node playtest/analyze.mjs"
   },
   "keywords": [],
   "author": "",

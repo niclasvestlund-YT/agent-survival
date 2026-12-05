@@ -1,5 +1,5 @@
 // Replays the playtest2 sequence for SEED/ANSWER, snapshots the world at key moments and screenshots
-// both renderers (art = default page, classic = /classic.html) at 1280x800 with the REAL server.
+// the art renderer at 1280x800 with the REAL server.
 // SEED=3 ANSWER=1 OUT_DIR=shots-art node scripts/final-shots.js
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,18 +24,18 @@ function advance(target, watchRaid) {
     if (watchRaid && !snaps.raid && cabinRaider() && w.tick % 144 >= 120) snap('raid');
   }
 }
-await order(w, 'hugg ved och bygg en mur, men lita inte på killen vid sjön');
+await order(w, 'chop wood and build a wall, but don\'t trust the guy by the lake');
 snap('start');
 await readReport(w);
-if (answer) await order(w, 'handla med Mira');
+if (answer) await order(w, 'trade with Mira');
 advance(192, true);
 snap('away');
 await readReport(w);
-if (answer) await order(w, 'prata med Sten');
+if (answer) await order(w, 'talk to Sten');
 advance(336, true);
 await readReport(w);
 if (answer) {
-  for (const t of ['prata med Viktor', 'fiska', 'bryt sten']) await order(w, t);
+  for (const t of ['talk to Viktor', 'fish', 'mine stone']) await order(w, t);
 }
 advance(479, true);
 await readReport(w);
@@ -51,10 +51,9 @@ const jobs = [
   ['art-2-rapport', 'away', '/art.html', '', false],
   ['art-3-karavan', 'caravan', '/art.html', '', false],
   ['art-4-natt-rad', 'raid', '/art.html?demo=night&zoom=3&focus=cabin', '', false],
-  ['classic-1-rapport', 'away', '/classic.html', '', false],
-  ['classic-2-karavan', 'caravan', '/classic.html', '', false],
+  ['art-mobile', 'start', '/art.html?demo=day', '', false, true],
 ];
-for (const [name, sn, url, _, type] of jobs) {
+for (const [name, sn, url, _, type, mobile] of jobs) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'final-shots-'));
   for (const n of ['src', 'web', 'vendor', 'node_modules'])
     fs.symlinkSync(path.join(root, n), path.join(temp, n), 'dir');
@@ -69,13 +68,13 @@ for (const [name, sn, url, _, type] of jobs) {
   });
   try {
     await new Promise((r) => setTimeout(r, 1300));
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 } });
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e)));
     // a read marks events read: keep lastReadTick behind the snapshot so away/caravan report has content
     await page.goto('http://localhost:8803' + url, { waitUntil: 'networkidle' });
     if (type) {
-      await page.fill('#words', 'hugg ved och bygg en mur, men lita inte på killen vid sjön');
+      await page.fill('#words', 'chop wood and build a wall, but don\'t trust the guy by the lake');
       await page.click('#say button, #order button');
       await page.waitForTimeout(900);
     }

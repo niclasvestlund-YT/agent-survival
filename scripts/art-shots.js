@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 const root = process.cwd(),
   port = process.env.PORT || '8789',
-  out = path.resolve(process.env.OUT_DIR || 'docs/screenshots');
+  out = path.resolve(process.env.OUT_DIR || 'shots-art');
 const src = process.env.WORLD || 'data/world.sample.json';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'art-shots-'));
 for (const n of ['src', 'web', 'vendor', 'node_modules'])

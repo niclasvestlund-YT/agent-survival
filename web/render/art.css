@@ -99,3 +99,34 @@ dialog::backdrop{background:#0a0805b0}
 .paper .drama{border:3px solid #b8892b;background:#f1dba0;padding:6px 10px;margin-bottom:8px}.paper .drama h3{margin:0 0 4px;color:#8a3b1c}
 .paper .drama.full{border-color:#4f9a52;background:#cfe6b6}.paper .drama.partial{border-color:#c18a2b}.paper .drama.missed{border-color:#a8412f;background:#ecc1ae}
 .paper .k-raid{border-left:4px solid #b8402f;padding-left:6px}.paper .k-theft{border-left:4px solid #d1822f;padding-left:6px}.paper .k-good{border-left:4px solid #4f9a52;padding-left:6px}.paper .k-thread{border-left:4px solid #3f7fbf;padding-left:6px}.paper .k-caravan{border-left:4px solid #b8892b;padding-left:6px}
+#eventControls{left:50%;top:92px;transform:translateX(-50%);white-space:nowrap;font-size:14px;z-index:3}
+#eventControls label{display:inline-flex;align-items:center;gap:4px} #eventControls input{accent-color:#e9a23b}
+#showEvent{margin-left:6px} #toast{top:140px;z-index:4;max-width:min(90vw,520px);text-align:center;white-space:normal}
+#replayBar{left:50%;bottom:22px;transform:translateX(-50%);z-index:5;max-width:90vw;display:flex;align-items:center;gap:8px} #replayBar[hidden]{display:none}
+#dilemmaBanner{left:50%;top:155px;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));z-index:2;max-height:38vh;overflow:auto}
+#dilemmaBanner[hidden]{display:none} #quest .dilemma{display:none}
+.dilemma strong{display:block;color:#ffd34d;font-size:19px;margin-bottom:4px} .dilemma small{display:block;color:#cdb994;margin-top:3px}
+.dilemma .opts{display:flex;flex-direction:column;gap:4px;margin:6px 0}.dilemma .opts button{text-align:left;border:2px solid #735336;background:#292016;color:#9fd4ff;padding:3px 6px}.dilemma .opts button small{color:#cdb994}
+#quest{max-height:calc(100vh - 460px);overflow:auto} dialog{max-height:90vh;overflow:auto;overscroll-behavior:contain} dialog::backdrop{overscroll-behavior:contain;overflow:hidden}
+#reportBody button{margin:2px 3px}
+@media (max-width:900px){#eventControls{top:78px}#toast{top:120px}#dilemmaBanner{top:160px;max-height:38vh}#replayBar{bottom:8px;width:calc(100vw - 16px)}#hero{max-width:calc(100vw - 150px)} }
+@media (max-width:900px){#eventControls{top:128px}#toast{top:175px}#dilemmaBanner{top:218px;max-height:34vh}}
+@media (max-width:900px){#dilemmaBanner{max-height:min(50vh,calc(100vh - 360px))}}
+
+#flash{position:fixed;inset:0;pointer-events:none;background:#ff6a4d;opacity:0;z-index:40;mix-blend-mode:overlay}
+#audioCtrl{right:auto;left:calc(50% + 130px);top:12px;display:flex;align-items:center;gap:6px;padding:0 6px;z-index:6}
+#audioCtrl #muteBtn{width:28px;height:24px;padding:0;border:0;background:none;position:relative;flex:none}
+#audioCtrl .spk{display:block;width:14px;height:12px;margin:6px auto 0;background:#fff3cf;clip-path:polygon(0 3px,5px 3px,10px 0,10px 12px,5px 9px,0 9px)}
+#audioCtrl #muteBtn.off .spk{background:#8a7355}
+#audioCtrl #muteBtn.off::after{content:'';position:absolute;left:6px;top:5px;width:16px;height:2px;background:#ff8f78;transform:rotate(-28deg);box-shadow:0 0 0 1px #120c09}
+#vol{width:72px;height:8px;accent-color:#ffd34d;cursor:pointer}
+#audioHint{position:fixed;left:50%;top:64px;transform:translateX(-50%);color:#ffd34d;text-shadow:0 2px 0 #000;pointer-events:none;z-index:7;font-size:16px}
+#audioHint[hidden]{display:none}
+.floater{position:absolute;transform:translate(-50%,-100%);font-size:16px;white-space:nowrap;text-shadow:2px 0 0 #000,-2px 0 0 #000,0 2px 0 #000,0 -2px 0 #000;pointer-events:none;z-index:5}
+.spark{position:absolute;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 1px #0006;z-index:5}
+#log.pop p:last-child{animation:chatpop .35s ease}
+@keyframes chatpop{0%{transform:translateY(6px) scale(.92);opacity:0}60%{transform:translateY(-2px) scale(1.04)}100%{transform:none;opacity:1}}
+#quest .thread.urgent,.paper .thread.urgent{outline:3px solid #e0533b;background:#3a1812;animation:urgentpulse 1s ease-in-out infinite;color:#fff3cf}
+#quest .thread.urgent .urgent-tag,.paper .thread.urgent .urgent-tag{color:#ffb347;font-weight:normal}
+@keyframes urgentpulse{50%{filter:brightness(1.25)}}
+@media (max-width:900px){#audioCtrl{left:auto;right:8px;top:52px;border-width:8px;border-image-width:8px}#vol{width:56px}#audioHint{top:88px;font-size:16px}}

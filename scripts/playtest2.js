@@ -5,31 +5,31 @@ const seed = Number(process.env.SEED || 3),
   answer = process.env.ANSWER === '1',
   offline = process.env.LLM_DISABLED === '1',
   w = createWorld(seed),
-  out = [`# Speltest seed ${seed}, ${answer ? 'svarar' : 'ignorerar'}, LLM ${offline ? 'av' : 'på'}`, ''];
+  out = [`# Playtest seed ${seed}, ${answer ? 'answering' : 'ignoring'}, LLM ${offline ? 'off' : 'on'}`, ''];
 function advance(target) {
   while (w.tick < target) {
     tick(w);
     for (const a of w.actors.filter((a) => a.raiding && a.action?.type === 'walk_to'))
       if (w.tick % 5 === 0)
-        out.push(`- ${clock(w.tick)} (tick ${w.tick}): ${a.name} på väg mot stugan vid ${a.x},${a.y}`);
+        out.push(`- ${clock(w.tick)} (tick ${w.tick}): ${a.name} heading to the cabin at ${a.x},${a.y}`);
   }
 }
 async function give(text) {
   let r = await order(w, text);
   out.push(
     `**${clock(w.tick)} (tick ${w.tick}), order:** ${text}`,
-    `- Svar: ${r.reply}`,
-    `- Källa: ${r.source}; plan: ${JSON.stringify(r.plan)}`,
+    `- Reply: ${r.reply}`,
+    `- Source: ${r.source}; plan: ${JSON.stringify(r.plan)}`,
     '',
   );
 }
 async function read() {
   let r = await readReport(w);
   out.push(
-    `## Rapport ${clock(w.tick)} (tick ${w.tick})`,
+    `## Report ${clock(w.tick)} (tick ${w.tick})`,
     ...r.lines.map((x) => `> ${x.text} [${x.source}]`),
-    `- Tråd: ${JSON.stringify(r.thread)}`,
-    `- Dramatiskt: ${JSON.stringify(r.dramatic)}`,
+    `- Thread: ${JSON.stringify(r.thread)}`,
+    `- Dramatic: ${JSON.stringify(r.dramatic)}`,
     '',
   );
   return r;
@@ -57,12 +57,12 @@ await read();
 advance(540);
 await read();
 out.push(
-  '## Händelser',
+  '## Events',
   ...w.events
     .filter((e) => e.sv)
     .map((e) => `- ${clock(e.tick)} (tick ${e.tick}): ${e.sv} ${JSON.stringify(e.because)}`),
   '',
-  `Mål: ${JSON.stringify(w.goal)}`,
+  `Goal: ${JSON.stringify(w.goal)}`,
 );
 let text = out.join('\n') + '\n',
   suffix = offline ? '-offline' : '-llm';

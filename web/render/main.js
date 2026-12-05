@@ -2,6 +2,8 @@
 // GET /api/state, GET /api/report, POST /api/order. Everything visual is derived client-side.
 import { buildMap, T, W, H, REGIONS } from './map.js';
 import { Renderer, loadImages, castOf } from './renderer.js';
+import { AudioWorld } from './audio.js';
+import { Juice } from './juice.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -10,6 +12,14 @@ const img = await loadImages(A);
 await document.fonts.load('16px Ninja').catch(() => {});
 const map = buildMap();
 const R = new Renderer($('#view'), img, map);
+const audio = new AudioWorld('/render/assets/audio/');
+const juice = new Juice();
+audio.installUnlock(document);
+audio.bindControls({ muteBtn: $('#muteBtn'), slider: $('#vol'), hint: $('#audioHint') });
+document.addEventListener('click', e => {
+  if (e.target.closest('#muteBtn') || e.target.closest('#vol') || e.target.closest('#say button') || e.target.closest('#words')) return;
+  if (e.target.closest('button') || e.target.closest('#jump') || e.target.closest('#reportBtn')) audio.play('click');
+});
 
 let world = null,
   lastTick = null,
@@ -43,51 +53,87 @@ if (forceZoom) {
 const night = (t) => t % 144 < 36 || t % 144 >= 120;
 const clock = (t) => {
   const n = t * 10;
-  return `Dag ${Math.floor(n / 1440) + 1} ${String(Math.floor((n % 1440) / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  return `Day ${Math.floor(n / 1440) + 1} ${String(Math.floor((n % 1440) / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 };
-const VERB = {
-  chop_wood: 'hugger ved',
-  walk_to: 'går',
-  store_items: 'lagrar varor',
-  mine_stone: 'bryter sten',
-  trade_with: 'handlar',
-  talk_to: 'pratar',
-  guard_cabin: 'vaktar stugan',
-  build_wall: 'bygger muren',
-  scavenge: 'letar skrot',
-  sleep: 'sover',
-  fish: 'fiskar',
-  eat: 'äter',
-  wait: 'väntar',
-  craft_axe: 'gör en yxa',
-  repair_wall: 'lagar muren',
-  upgrade_cabin: 'bygger ut stugan',
-  pay_tribute: 'betalar skatt',
-  hide: 'gömmer sig',
-};
-const REG_SV = {
-  cabin: 'stugan',
-  forest: 'skogen',
-  lake: 'sjön',
-  mountain: 'berget',
-  town: 'staden',
-  meadow: 'ängen',
-};
-const verb = (a) =>
-  !a
-    ? 'vilar'
-    : a.labelSv || a.actionLabelSv
-      ? a.labelSv || a.actionLabelSv
-      : (VERB[a.type] || a.type.replaceAll('_', ' ')) +
-        (a.type === 'walk_to'
-          ? a.region
-            ? ' till ' + (REG_SV[a.region] || a.region)
-            : a.npc
-              ? ' till ' + a.npc
-              : ''
-          : a.npc
-            ? ' med ' + a.npc
-            : '');
+const VERB = { chop_wood: 'chopping wood', walk_to: 'walking', store_items: 'storing supplies', mine_stone: 'mining stone', trade_with: 'trading', talk_to: 'talking', guard_cabin: 'guarding the cabin', build_wall: 'building the wall', scavenge: 'scavenging', sleep: 'sleeping', fish: 'fishing', eat: 'eating', wait: 'waiting', craft_axe: 'crafting an axe', repair_wall: 'repairing the wall', upgrade_cabin: 'upgrading the cabin', pay_tribute: 'paying tribute', hide: 'hiding' };
+const REGIONS_EN = { cabin: 'the cabin', forest: 'the forest', lake: 'the lake', mountain: 'the mountain', town: 'town', meadow: 'the meadow' };
+const verb = (a) => !a ? 'resting' : (a.label || a.actionLabel || a.labelSv || a.actionLabelSv || VERB[a.type] || (a.type || '').replaceAll('_', ' ')) + (a.type === 'walk_to' && (a.region || a.npc) ? ' to ' + (REGIONS_EN[a.region] || a.npc || a.region) : a.npc ? ' with ' + a.npc : '');
+
+// Camera visits are transient and never change actor positions.
+const validWhere = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
+let lastDrag = 0, cameraVisit = null, pendingEvent = null, seenEvents = null, seenThread = null, seenFocus = null, replayTimer = null, replaying = false;
+const autoCamera = $('#autoCamera');
+autoCamera.checked = localStorage.getItem('autoCamera') !== 'off';
+autoCamera.onchange = () => { localStorage.setItem('autoCamera', autoCamera.checked ? 'on' : 'off'); };
+function finishVisit(resume = true) {
+  if (!cameraVisit) return;
+  R.Z = cameraVisit.zoom;
+  R.light.width = Math.ceil(R.c.width / R.Z) + 2; R.light.height = Math.ceil(R.c.height / R.Z) + 2;
+  cameraVisit = null; $('#toast').hidden = true;
+  if (resume) follow = true;
+}
+function visit(where, label, duration = 4200) {
+  if (!validWhere(where)) return;
+  finishVisit(false);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  cameraVisit = { start: performance.now(), duration, from: { ...R.cam }, to: { x: where.x * T + 8, y: where.y * T + 8 }, zoom: R.Z, reduced };
+  follow = false; $('#toast').textContent = label || 'Event'; $('#toast').hidden = false;
+}
+function updateCamera(now) {
+  if (!cameraVisit) return;
+  const v = cameraVisit, elapsed = now - v.start;
+  if (elapsed >= v.duration) { finishVisit(!replaying); return; }
+  const p = v.reduced ? 1 : Math.min(1, elapsed / 1200), ease = 1 - (1 - p) ** 3;
+  camTarget = { x: v.from.x + (v.to.x - v.from.x) * ease, y: v.from.y + (v.to.y - v.from.y) * ease };
+  const zoomFactor = v.reduced ? 1 : 1 + .12 * Math.min(1, elapsed / 1200, (v.duration - elapsed) / 500);
+  R.Z = v.zoom * zoomFactor;
+  R.light.width = Math.ceil(R.c.width / R.Z) + 2; R.light.height = Math.ceil(R.c.height / R.Z) + 2;
+}
+function offerEvent(where, label) {
+  pendingEvent = { where, label };
+  if (!autoCamera.checked || Date.now() - lastDrag < 10000 || replaying || $('#away').open) { $('#showEvent').hidden = false; return; }
+  $('#showEvent').hidden = true; visit(where, label);
+}
+$('#showEvent').onclick = () => { if (pendingEvent) visit(pendingEvent.where, pendingEvent.label); $('#showEvent').hidden = true; };
+function observeEvents(w) {
+  const events = (w.events || []).filter((e) => ['raid', 'consequence', 'goal'].includes(e.kind) && validWhere(e.where));
+  const keys = new Set(events.map((e) => `${e.tick}:${e.kind}:${e.who}:${e.what}`));
+  let candidate = null;
+  if (seenEvents) { const e = events.findLast((e) => !seenEvents.has(`${e.tick}:${e.kind}:${e.who}:${e.what}`)); if (e) candidate = { where: e.where, label: e.text || e.sv || 'A notable event' }; }
+  const threadKey = w.thread?.kind === 'dilemma' ? String(w.thread.id || w.thread.createdTick) : null;
+  if (seenEvents && threadKey && threadKey !== seenThread && validWhere(w.thread.where)) candidate = { where: w.thread.where, label: w.thread.title || w.thread.text || 'A dilemma' };
+  const f = w.focus, focusKey = f && validWhere(f) ? `${f.tick}:${f.kind}:${f.x}:${f.y}` : null;
+  if (seenEvents && focusKey && focusKey !== seenFocus) candidate = { where: f, label: f.label || 'A notable event' };
+  seenEvents = keys; seenThread = threadKey; seenFocus = focusKey;
+  if (candidate) offerEvent(candidate.where, candidate.label);
+}
+function threadCard(t, tick) {
+  const st = t.stakes || {}, left = t.expiresTick != null && Number.isFinite(tick) ? Math.max(0, t.expiresTick - tick) : null;
+  return `<div class="thread ${t.kind === 'dilemma' ? 'dilemma' : ''}">${t.title ? `<strong>${esc(t.title)}</strong>` : ''}<div>${esc(t.text)}</div>${t.expiresClock ? `<small>Reply before ${esc(t.expiresClock)}${left != null ? ` (${Math.floor(left / 6)}h ${left % 6 * 10}m left)` : ''}</small>` : left != null ? `<small>${Math.floor(left / 6)}h ${left % 6 * 10}m left</small>` : ''}${st.answer ? `<small class="yes">If answered: ${esc(st.answer)}</small>` : ''}${st.ignore ? `<small class="no">If ignored: ${esc(st.ignore)}</small>` : ''}<div class="opts">${(t.options || []).map((o) => { const label = typeof o === 'string' ? o : o.label || o.text || o.order || ''; const order = typeof o === 'string' ? o : o.order || o.text || o.label || ''; return `<button data-say="${esc(order)}" title="${esc(o.hint || '')}">› ${esc(label)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`; }).join('')}</div>${validWhere(t.where) ? '<button class="btn" data-show-thread>Show where</button>' : ''}</div>`;
+}
+function wireThread(root) {
+  root.querySelectorAll('[data-say]').forEach((b) => b.onclick = () => send(b.dataset.say));
+  root.querySelectorAll('[data-show-thread]').forEach((b) => b.onclick = () => { if (world?.thread) visit(world.thread.where, world.thread.title || world.thread.text); });
+}
+function stopReplay() {
+  if (!replaying) return;
+  clearTimeout(replayTimer); replaying = false; finishVisit(); follow = true; $('#replayBar').hidden = true;
+  if (!$('#away').open) $('#away').showModal();
+}
+function playReplay(moments) {
+  if (!moments.length) return;
+  replaying = true; $('#away').close(); $('#replayBar').hidden = false;
+  let i = 0;
+  function next() {
+    if (!replaying) return;
+    if (i >= moments.length) { stopReplay(); return; }
+    const m = moments[i++], label = m.label || m.text || 'A moment';
+    $('#replayCaption').textContent = label; visit(m.where, label, 2500); replayTimer = setTimeout(next, 2500);
+  }
+  next(); $('#stopReplay').focus();
+}
+$('#stopReplay').onclick = stopReplay;
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && replaying) { e.preventDefault(); stopReplay(); } });
 
 async function refresh() {
   try {
@@ -98,6 +144,7 @@ async function refresh() {
       tickAt = performance.now();
     } else if (lastTick === null) tickAt = performance.now();
     lastTick = w.tick;
+    observeEvents(w);
     world = w;
     w.actors.forEach((a, i) => {
       let v = actors.get(a.name);
@@ -302,21 +349,10 @@ function stepActors(dt) {
 function sky() {
   // smooth day/night from tick + interpolated fraction
   if (!world) return { darkness: 0, dusk: 0, minute: 480 };
-  const frac = Math.min(1, (performance.now() - tickAt) / tickMs);
-  const m = ((world.tick % 144) + frac) * 10;
-  const h = m / 60;
-  let d = 0,
-    dusk = 0;
-  if (h >= 18 && h < 20.5) {
-    d = (h - 18) / 2.5;
-    dusk = 1 - Math.abs(h - 19.2) / 1.3;
-  } else if (h >= 20.5 || h < 5) d = 1;
-  else if (h >= 5 && h < 7) {
-    d = 1 - (h - 5) / 2;
-    dusk = 1 - Math.abs(h - 6.2) / 1;
-  }
-  if (params.get('demo') === 'night') ((d = 1), (dusk = 0));
-  if (params.get('demo') === 'day') ((d = 0), (dusk = 0));
+  const frac = Math.min(1, (performance.now() - tickAt) / tickMs); const m = ((world.tick % 144) + frac) * 10;
+  const h = m / 60; let d = 0, dusk = 0;
+  if (h >= 18 && h < 20.5) { d = (h - 18) / 2.5; dusk = 1 - Math.abs(h - 19.2) / 1.3; } else if (h >= 20.5 || h < 5) d = 1; else if (h >= 5 && h < 7) { d = 1 - (h - 5) / 2; dusk = 1 - Math.abs(h - 6.2) / 1; }
+  if (params.get('demo') === 'night' || params.get('light') === 'night') d = 1, dusk = 0; if (params.get('demo') === 'day' || params.get('demo') === 'juice' || params.get('demo') === 'audio' || params.get('light') === 'day') d = 0, dusk = 0;
   return { darkness: Math.max(0, Math.min(1, d)), dusk: Math.max(0, dusk), minute: m };
 }
 
@@ -329,9 +365,13 @@ function loop(now) {
   if (world) {
     stepActors(dt);
     const b = actors.get('Bosse');
+    updateCamera(now);
     if (follow && b) camTarget = { x: b.px + 8, y: b.py + 8 };
     const S = { now, dt, actors: [...actors.values()], dynamic: dynamicObjects(now), camTarget, ...sky() };
     S.lights = lights(now);
+    juice.update(dt, { actors, R, world });
+    const fires = (S.lights || []).filter((L) => L.warm).map((L) => ({ x: L.x, y: L.y }));
+    audio.update({ cam: R.cam, night: S.darkness > 0.5, actors: S.actors, fires, now });
     R.frame(S);
     overlays(S);
     drawMini();
@@ -465,6 +505,8 @@ view.addEventListener('pointermove', (e) => {
       dy = ((e.clientY - drag.y) * R.dpr) / R.Z;
     if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 6) {
       drag.moved = true;
+      lastDrag = Date.now();
+      if (cameraVisit) finishVisit(false);
       follow = false;
       view.classList.add('drag');
     }
@@ -525,7 +567,7 @@ function hud() {
     c = w.cabin || {},
     st = c.storage || {},
     cap = c.chest ? 30 : 20;
-  $('#temper').textContent = w.temperament?.text || 'Envis överlevare';
+  $('#temper').textContent = w.temperament?.text || 'Stubborn survivor';
   const hp = Math.max(0, Math.min(100, b.hp ?? 100));
   let hearts = '';
   for (let i = 0; i < 5; i++) {
@@ -533,28 +575,28 @@ function hud() {
     hearts += `<i style="background-position:${q * 25}% 0"></i>`;
   }
   $('#hearts').innerHTML = hearts;
-  $('#hearts').title = `Hälsa ${Math.round(hp)}`;
+  $('#hearts').title = `Health ${Math.round(hp)}`;
   const food = 100 - Math.max(0, Math.min(100, b.hunger || 0)),
     en = Math.max(0, Math.min(100, b.energy || 0));
   $('#foodBar').style.width = food + '%';
   $('#foodBar').parentElement.classList.toggle('low', food < 25);
-  $('#foodBar').parentElement.parentElement.title = `Mättnad ${Math.round(food)}%`;
+  $('#foodBar').parentElement.parentElement.title = `Fullness ${Math.round(food)}%`;
   $('#energyBar').style.width = en + '%';
-  $('#energyBar').parentElement.parentElement.title = `Energi ${Math.round(en)}%`;
+  $('#energyBar').parentElement.parentElement.title = `Energy ${Math.round(en)}%`;
   $('#doing').textContent = 'Bosse ' + verb(b.action);
   $('#slots').innerHTML = Object.keys(ICON)
     .map(
       (k) =>
-        `<div class="slot" title="${k}: ${st[k] || 0}/${cap} i stugan, ${b.inventory?.[k] || 0} bär han"><img src="${A}icons/${ICON[k]}.png" alt="${k}"><b>${st[k] || 0}</b>${b.inventory?.[k] ? `<span class="carry">+${b.inventory[k]}</span>` : ''}</div>`,
+        `<div class="slot" title="${k}: ${st[k] || 0}/${cap} in cabin, ${b.inventory?.[k] || 0} carried"><img src="${A}icons/${ICON[k]}.png" alt="${k}"><b>${st[k] || 0}</b>${b.inventory?.[k] ? `<span class="carry">+${b.inventory[k]}</span>` : ''}</div>`,
     )
     .join('');
   const walls = Math.max(0, Math.min(5, c.walls || 0));
   $('#upgrades').innerHTML =
-    `<span class="on">Mur<span class="pips ${c.strongWalls ? 'stone' : ''}">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < walls ? 'on' : ''}"></i>`).join('')}</span></span><span class="${c.lock ? 'on' : ''}">${c.lock ? 'Lås' : 'Inget lås'}</span><span class="${c.chest ? 'on' : ''}">${c.chest ? 'Kista' : 'Ingen kista'}</span>${b.axe ? '<span class="on">Yxa</span>' : ''}`;
+    `<span class="on">Wall<span class="pips ${c.strongWalls ? 'stone' : ''}">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < walls ? 'on' : ''}"></i>`).join('')}</span></span><span class="${c.lock ? 'on' : ''}">${c.lock ? 'Lock' : 'No lock'}</span><span class="${c.chest ? 'on' : ''}">${c.chest ? 'Chest' : 'No chest'}</span>${b.axe ? '<span class="on">Axe</span>' : ''}`;
   // Goal + open thread (fields from the newer API; hidden when absent)
   const q = $('#quest');
   let h = '';
-  const GS = { waiting: '', joined: ' · fick följa med', missed: ' · missad' };
+  const GS = { waiting: '', joined: ' · joined', missed: ' · missed' };
   const bars = (g, rows) =>
     rows
       .filter((r) => r[3])
@@ -569,43 +611,35 @@ function hud() {
     const resolved = g.status && g.status !== 'waiting';
     if (!resolved)
       h +=
-        `<h3>${g.name || 'Mål'}</h3>${left != null ? `<small>Anländer ${esc((g.arrivesClock || '').replace('Day', 'Dag'))} (om ${Math.floor(left / 6)} h)</small>` : ''}` +
+        `<h3>${g.name || 'Goal'}</h3>${left != null ? `<small>Arrives ${esc((g.arrivesClock || ''))} (in ${Math.floor(left / 6)} h)</small>` : ''}` +
         bars(g, [
-          ['Meat', 'mat', g.foodHave, g.foodNeeded],
-          ['BarIron', 'varor', g.goodsHave, g.goodsNeeded],
+          ['Meat', 'food', g.foodHave, g.foodNeeded],
+          ['BarIron', 'goods', g.goodsHave, g.goodsNeeded],
         ]);
     else
-      h += `<h3>${g.name || 'Karavanen'}${g.outcome === 'full' ? ' · full belöning' : g.outcome === 'partial' ? ' · delvis' : ' · missad'}</h3>${g.reward ? `<small>${esc(g.reward)}</small>` : ''}`;
+      h += `<h3>${g.name || 'Caravan'}${g.outcome === 'full' ? ' · full reward' : g.outcome === 'partial' ? ' · partial' : ' · missed'}</h3>${g.reward ? `<small>${esc(g.reward)}</small>` : ''}`;
     const nx = g.next || w.nextGoal;
     if (nx) {
       const dl = nx.deadlineTick != null ? Math.max(0, nx.deadlineTick - w.tick) : null;
       h +=
-        `<h3>${esc(nx.name || 'Vintern kommer')}</h3><small>${esc(nx.hint || '')}${dl != null ? ` (${Math.floor(dl / 144)} dygn kvar)` : ''}</small>` +
+        `<h3>${esc(nx.name || 'Winter is coming')}</h3><small>${esc(nx.hint || '')}${dl != null ? ` (${Math.floor(dl / 144)} days left)` : ''}</small>` +
         bars(nx, [
-          ['Meat', 'mat', nx.have?.food, nx.needs?.food],
-          ['Log', 'ved', nx.have?.firewood, nx.needs?.firewood],
-          ['Rock', 'mur', nx.have?.wallLevel, nx.needs?.wallLevel],
+          ['Meat', 'food', nx.have?.food, nx.needs?.food],
+          ['Log', 'wood', nx.have?.firewood, nx.needs?.firewood],
+          ['Rock', 'wall', nx.have?.wallLevel, nx.needs?.wallLevel],
         ]);
     }
   }
-  if (w.thread) {
-    const t = w.thread,
-      st = t.stakes || {};
-    h += `<div class="thread">${esc(t.text)}${t.expiresClock ? `<small>Svara före ${esc(String(t.expiresClock).replace('Day', 'Dag'))}</small>` : ''}${st.answer ? `<small class="yes">Svarar du: ${esc(st.answer)}</small>` : ''}${st.ignore ? `<small class="no">Ignorerar du: ${esc(st.ignore)}</small>` : ''}<div class="opts">${(
-      t.options || []
-    )
-      .map((o) => {
-        const label = typeof o === 'string' ? o : o.label || o.text || o.order || '';
-        const say = typeof o === 'string' ? o : o.order || o.text || o.label || '';
-        return `<button data-say="${esc(say)}">› ${esc(label)}</button>`;
-      })
-      .join('')}</div></div>`;
-  }
+  if (w.thread) h += threadCard(w.thread, w.tick);
+  const banner = $('#dilemmaBanner');
+  const bannerHtml = w.thread?.kind === 'dilemma' ? threadCard(w.thread, w.tick) : '';
+  banner.hidden = !bannerHtml;
+  if (banner._h !== bannerHtml) { banner.innerHTML = bannerHtml; banner._h = bannerHtml; wireThread(banner); }
   q.hidden = !h;
   if (q._h !== h) {
     q.innerHTML = h;
     q._h = h;
-    for (const btn of q.querySelectorAll('[data-say]')) btn.onclick = () => send(btn.dataset.say);
+    wireThread(q);
   }
   // World lines into the chat log (notable only)
   const seen = new Set(chat.filter((m) => m.k === 'world').map((m) => m.id));
@@ -616,7 +650,7 @@ function hud() {
     chat.push({
       k: 'world',
       id,
-      text: e.sv || `${e.who} ${e.what}`,
+      text: e.text || e.sv || `${e.who} ${e.what}`,
       tone:
         e.kind === 'raid' || /stole|cheat/i.test(e.what)
           ? 'bad'
@@ -625,6 +659,9 @@ function hud() {
             : '',
     });
   }
+  const cues = juice.watch(w, actors);
+  for (const c of cues) audio.play(c, { cam: R.cam });
+  juice.markThread(w);
   renderChat();
 }
 const esc = (s) =>
@@ -633,7 +670,7 @@ function renderChat() {
   if (!chat.length)
     chat.push({
       k: 'world',
-      text: 'Bosse lyssnar. Prova: "hugg ved och bygg en mur, men lita inte på killen vid sjön"',
+      text: 'Bosse is listening. Try: "chop wood and build a wall"',
     });
   while (chat.length > 60) chat.shift();
   localStorage.setItem('artChat', JSON.stringify(chat));
@@ -655,6 +692,8 @@ async function send(text) {
   chat.push({ k: 'you', text });
   renderChat();
   $('#words').value = '';
+  audio.play('send');
+  juice.bounceChat();
   const thinking = { text: '...', at: Date.now() };
   bubble = thinking;
   try {
@@ -665,7 +704,7 @@ async function send(text) {
         body: JSON.stringify({ text }),
       })
     ).json();
-    const reply = r.reply || r.message || r.error || 'Okej.';
+    const reply = r.reply || r.message || r.error || 'All right.';
     chat.push({ k: 'bosse', text: reply });
     bubble = { text: reply, at: Date.now() };
     localStorage.setItem('artBubble', JSON.stringify(bubble));
@@ -673,7 +712,7 @@ async function send(text) {
     follow = true;
     refresh();
   } catch {
-    chat.push({ k: 'world', tone: 'bad', text: 'Kunde inte nå världen.' });
+    chat.push({ k: 'world', tone: 'bad', text: 'Could not reach the world.' });
     renderChat();
   }
 }
@@ -696,25 +735,34 @@ async function showReport(force) {
     };
     const bec = (b) => (b ? `<small>${esc(typeof b === 'string' ? b : b.what || '')}</small>` : '');
     const dr = r.dramatic
-      ? `<div class="drama ${esc(r.dramatic.outcome || '')}"><h3>${esc(r.dramatic.title || 'Karavanen')}</h3><p>${esc(r.dramatic.text || '')}</p>${r.dramatic.reward ? `<small class="reward">Belöning: ${esc(r.dramatic.reward)}</small>` : ''}${bec(r.dramatic.because)}</div>`
+      ? `<div class="drama ${esc(r.dramatic.outcome || '')}"><h3>${esc(r.dramatic.title || 'Caravan')}</h3><p>${esc(r.dramatic.text || '')}</p>${r.dramatic.reward ? `<small class="reward">Reward: ${esc(r.dramatic.reward)}</small>` : ''}${bec(r.dramatic.because)}</div>`
       : '';
     const lines =
       dr +
       (r.lines?.length
         ? r.lines
             .filter((l) => !(r.dramatic && l.text === r.dramatic.text))
-            .map((l) => `<p class="k-${KI[l.kind] || 'quiet'}">${esc(l.text)}${bec(l.because)}</p>`)
+            .map((l, i) => `<p class="k-${KI[l.kind] || 'quiet'}">${esc(l.text)}${bec(l.because)}${validWhere(l.where) ? `<button class="btn" data-line="${i}">▶ Show</button>` : ''}</p>`)
             .join('')
-        : String(r.report || 'Inte mycket hände.')
+        : String(r.report || 'Not much happened.')
             .split(/\n+/)
             .filter(Boolean)
             .map((s) => `<p>${esc(s)}</p>`)
             .join(''));
     const th = r.thread
-      ? `<div class="thread"><b>Bosse väntar på ditt svar</b> ${esc(r.thread.text)}${r.thread.expiresClock ? `<small>Svara före ${esc(String(r.thread.expiresClock).replace('Day', 'Dag'))}</small>` : ''}${r.thread.stakes?.answer ? `<small class="yes">Svarar du: ${esc(r.thread.stakes.answer)}</small>` : ''}${r.thread.stakes?.ignore ? `<small class="no">Ignorerar du: ${esc(r.thread.stakes.ignore)}</small>` : ''}</div>`
+      ? `<div class="thread"><b>Bosse is waiting for your answer</b> ${esc(r.thread.text)}${r.thread.expiresClock ? `<small>Reply before ${esc(String(r.thread.expiresClock))}</small>` : ''}${r.thread.stakes?.answer ? `<small class="yes">If answered: ${esc(r.thread.stakes.answer)}</small>` : ''}${r.thread.stakes?.ignore ? `<small class="no">If ignored: ${esc(r.thread.stakes.ignore)}</small>` : ''}</div>`
       : '';
-    $('#reportBody').innerHTML = lines + th;
-    if (!$('#away').open) $('#away').showModal();
+    const displayLines = (r.lines || []).filter((l) => !(r.dramatic && l.text === r.dramatic.text));
+    const moments = (r.moments?.filter((m) => validWhere(m.where)).length ? r.moments : displayLines.filter((l) => validWhere(l.where)).slice(0, 3)).filter((m) => validWhere(m.where));
+    $('#reportBody').innerHTML = lines + th + (moments.length ? '<button class="btn" id="playMoments">▶ Play moments</button>' : '');
+    $('#reportBody').querySelectorAll('[data-line]').forEach((btn) => btn.onclick = () => playReplay([displayLines[Number(btn.dataset.line)]]));
+    const play = $('#playMoments');
+    if (play) play.onclick = () => playReplay(moments);
+    juice.markThread({ thread: r.thread, tick: world?.tick });
+    if (!$('#away').open) {
+      audio.play('paper');
+      $('#away').showModal();
+    }
   } catch {}
 }
 $('#reportBtn').onclick = () => showReport(true);
@@ -723,5 +771,6 @@ await refresh();
 setInterval(refresh, 2000);
 if (params.get('demo') === 'away') showReport(true);
 else if (!params.get('demo')) showReport(false);
+if (params.get('demo') === 'juice' || params.get('demo') === 'audio') setTimeout(() => juice.showcase(R, actors), 400);
 requestAnimationFrame(loop);
-window.__art = { R, actors, fps: () => fpsAvg, setFollow: (v) => (follow = v) };
+window.__art = { R, actors, fps: () => fpsAvg, setFollow: (v) => (follow = v), audio, juice, showcase: () => juice.showcase(R, actors) };

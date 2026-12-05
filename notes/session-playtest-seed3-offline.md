@@ -1,107 +1,1271 @@
-# Speltest seed 3, svarar, LLM av
+# Playtest seed 3, answering, LLM off
 
-**Dag 1 08:00 (tick 48), order:** hugg ved
-- Svar: Jag hugger ved och hugger ved.
-- Källa: fallback; plan: [{"type":"chop_wood"},{"type":"chop_wood"}]
+**Day 1 08:00 (tick 48), order:** hugg ved
+- Reply: I will chop wood and chop wood.
+- Source: fallback; plan: [{"type":"chop_wood"},{"type":"chop_wood"}]
 
-## Rapport Dag 1 08:00 (tick 48)
-> Det var lugnt eftersom ingen angrep stugan under tiden. [template]
-> Jag höll koll på förrådet inför karavanen eftersom det är vårt mål. [template]
-> Mira erbjuder mat och ett tips om Grim för ved eller skrot. Svara före Dag 2 08:00. [template]
-- Tråd: {"id":"offer-48","npc":"Mira","createdTick":48,"text":"Mira erbjuder mat och ett tips om Grim för ved eller skrot.","stakes":{"answer":"Betala 1 ved eller skrot för 2 mat och ett tips; låg tillit kan leda till svek.","ignore":"Mira går till Grim och risken för räd ökar."},"options":["Ta affären med Mira","Tacka nej"],"expiresTick":192,"expiresClock":"Dag 2 08:00","resolvedLast":null}
-- Dramatiskt: null
+## Report Day 1 08:00 (tick 48)
+> Sten needs food to recover. [template]
+> I kept an eye on the caravan goal because it is our next task. [template]
+> Sten needs food to recover. Answer before Day 2 08:00. [template]
+- Thread: {"id":"dilemma-48","dilemmaId":"sick_sten","kind":"dilemma","npc":"Sten","title":"Sten is sick","text":"Sten needs food to recover.","createdTick":48,"expiresTick":192,"expiresClock":"Day 2 08:00","where":{"x":7,"y":16},"options":[{"id":"help","label":"Give Sten food","order":"give Sten food","hint":"Spend 1 food; Sten becomes an ally."},{"id":"refuse","label":"Refuse Sten","order":"refuse Sten","hint":"Keep food; Sten cannot help."}],"stakes":{"answer":"Spend 1 food; Sten becomes an ally. Keep food; Sten cannot help.","ignore":"Sten took 1 food and left because I ignored his illness."},"resolvedLast":null}
+- Dramatic: null
 
-**Dag 1 08:00 (tick 48), order:** handla med Mira
-- Svar: Jag handlar med Mira. Jag kräver en bra affär.
-- Källa: fallback; plan: [{"type":"trade_with","npc":"Mira","give":"wood","want":"food"}]
+**Day 1 08:00 (tick 48), order:** handla med Mira
+- Reply: I will trade with Mira. I expect a good deal.
+- Source: fallback; plan: [{"type":"trade_with","npc":"Mira","give":"wood","want":"food"}]
 
-## Rapport Dag 2 08:00 (tick 192)
-> Mira gav mig 2 mat och ett tips om Grim för 1 ved eftersom jag accepterade. Jag gillar inte att betala! [template]
-> Mira stal 1 mat eftersom stugan hade mat och stod obevakad. [template]
-> Sten ber om 1 sten och lovar hjälp. Svara före Dag 3 08:00. [template]
-- Tråd: {"id":"offer-192","npc":"Sten","createdTick":192,"text":"Sten ber om 1 sten och lovar hjälp.","stakes":{"answer":"Ge 1 sten; Sten hjälper till och kommer med mat.","ignore":"Sten svalnar."},"options":["Prata med Sten","Tacka nej"],"expiresTick":336,"expiresClock":"Dag 3 08:00","resolvedLast":{"id":"offer-48","npc":"Mira","choice":"accept","tick":48,"text":"Mira gav mig 2 mat och ett tips om Grim för 1 ved eftersom jag accepterade. Jag gillar inte att betala!"}}
-- Dramatiskt: null
+## Report Day 2 08:00 (tick 192)
+> Sten took 1 food and left because I ignored his illness. I should have made up my mind. [template]
+> A scout offers to exchange wood for food. [template]
+> Mira told Sten about Mira found 3 food at the crate because they met [template]
+> A scout offers to exchange wood for food. Answer before Day 3 08:00. [template]
+- Thread: {"id":"dilemma-192","dilemmaId":"scout","kind":"dilemma","npc":"Scout","title":"The caravan scout","text":"A scout offers to exchange wood for food.","createdTick":192,"expiresTick":336,"expiresClock":"Day 3 08:00","where":{"x":7,"y":16},"options":[{"id":"trade","label":"Trade wood with the scout","order":"trade wood with the scout","hint":"Spend 2 wood; gain 3 food."},{"id":"decline","label":"Decline the scout’s trade","order":"decline scout trade","hint":"Keep your wood."}],"stakes":{"answer":"Spend 2 wood; gain 3 food. Keep your wood.","ignore":"The scout moved on with 1 food because I ignored the offer."},"resolvedLast":{"id":"dilemma-48","npc":"Sten","choice":"ignore","tick":192,"text":"Sten took 1 food and left because I ignored his illness."}}
+- Dramatic: null
 
-**Dag 2 08:00 (tick 192), order:** prata med Sten
-- Svar: Jag talar med Sten. Jag är envis: jag avslutar mitt arbete eller vill höra ordern igen.
-- Källa: fallback; plan: [{"type":"talk_to","npc":"Sten"}]
+**Day 2 08:00 (tick 192), order:** prata med Sten
+- Reply: I will talk with Sten.
+- Source: fallback; plan: [{"type":"talk_to","npc":"Sten"}]
 
-- Dag 2 20:10 (tick 265): Grim på väg mot stugan vid 20,23
-- Dag 2 21:00 (tick 270): Grim på väg mot stugan vid 10,23
-## Rapport Dag 3 08:00 (tick 336)
-> Grim är på väg mot stugan för att leta förråd. [template]
-> Grim vände vid stugan eftersom Sten försvarade den. [template]
-> Mira stal 1 mat eftersom stugan hade mat och stod obevakad. [template]
-> Viktor vill göra upp en skuld. Svara före Dag 4 08:00. [template]
-- Tråd: {"id":"offer-336","npc":"Viktor","createdTick":336,"text":"Viktor vill göra upp en skuld.","stakes":{"answer":"Prata med Viktor så gör ni upp och han återgäldar tjänsten.","ignore":"Viktor tar extra betalt vid nästa affär."},"options":["Prata med Viktor","Tacka nej"],"expiresTick":480,"expiresClock":"Dag 4 08:00","resolvedLast":{"id":"offer-192","npc":"Sten","choice":"accept","tick":192,"text":"Sten fick 1 sten och lovade hjälpa mig eftersom jag accepterade."}}
-- Dramatiskt: null
+- Day 2 20:10 (tick 265): Grim heading to the cabin at 20,23
+- Day 2 21:00 (tick 270): Grim heading to the cabin at 10,23
+## Report Day 3 08:00 (tick 336)
+> Mira stole 1 food because the cabin had food and was unguarded. [template]
+> The scout moved on with 1 food because I ignored the offer. I should have made up my mind. [template]
+> A hungry stranger asks for food and offers to help. [template]
+> A hungry stranger asks for food and offers to help. Answer before Day 4 08:00. [template]
+- Thread: {"id":"dilemma-336","dilemmaId":"stranger","kind":"dilemma","npc":"Stranger","title":"A stranger at the gate","text":"A hungry stranger asks for food and offers to help.","createdTick":336,"expiresTick":480,"expiresClock":"Day 4 08:00","where":{"x":7,"y":16},"options":[{"id":"feed","label":"Give the stranger food","order":"give the stranger food","hint":"Spend 1 food; gain a friend."},{"id":"turn_away","label":"Turn the stranger away","order":"turn the stranger away","hint":"Keep your food; the stranger leaves."}],"stakes":{"answer":"Spend 1 food; gain a friend. Keep your food; the stranger leaves.","ignore":"The stranger told Grim about the cabin because I ignored them; raid risk rose."},"resolvedLast":{"id":"dilemma-192","npc":"Scout","choice":"ignore","tick":336,"text":"The scout moved on with 1 food because I ignored the offer."}}
+- Dramatic: null
 
-**Dag 3 08:00 (tick 336), order:** prata med Viktor
-- Svar: Jag talar med Viktor.
-- Källa: fallback; plan: [{"type":"talk_to","npc":"Viktor"}]
+**Day 3 08:00 (tick 336), order:** prata med Viktor
+- Reply: I will talk with Viktor. I am stubborn: I will finish my work first.
+- Source: fallback; plan: [{"type":"talk_to","npc":"Viktor"}]
 
-**Dag 3 08:00 (tick 336), order:** fiska
-- Svar: Jag fiskar.
-- Källa: fallback; plan: [{"type":"fish"}]
+**Day 3 08:00 (tick 336), order:** fiska
+- Reply: I will fish. I am stubborn: I will finish my work first.
+- Source: fallback; plan: [{"type":"fish"}]
 
-**Dag 3 08:00 (tick 336), order:** fiska
-- Svar: Jag fiskar.
-- Källa: fallback; plan: [{"type":"fish"}]
+**Day 3 08:00 (tick 336), order:** fiska
+- Reply: I will fish.
+- Source: fallback; plan: [{"type":"fish"}]
 
-**Dag 3 08:00 (tick 336), order:** bryt sten
-- Svar: Jag avstår tills vidare.
-- Källa: fallback; plan: [{"type":"mine_stone"}]
+**Day 3 08:00 (tick 336), order:** bryt sten
+- Reply: I will hold off for now.
+- Source: fallback; plan: [{"type":"mine_stone"}]
 
-**Dag 3 08:00 (tick 336), order:** bryt sten
-- Svar: Jag avstår tills vidare.
-- Källa: fallback; plan: [{"type":"mine_stone"}]
+**Day 3 08:00 (tick 336), order:** bryt sten
+- Reply: I will hold off for now.
+- Source: fallback; plan: [{"type":"mine_stone"}]
 
-**Dag 3 08:00 (tick 336), order:** leta i staden
-- Svar: Jag avstår tills vidare.
-- Källa: fallback; plan: [{"type":"scavenge"}]
+**Day 3 08:00 (tick 336), order:** leta i staden
+- Reply: I will hold off for now.
+- Source: fallback; plan: [{"type":"scavenge"}]
 
-- Dag 3 20:20 (tick 410): Mira på väg mot stugan vid 8,5
-- Dag 3 20:20 (tick 410): Grim på väg mot stugan vid 18,23
-- Dag 3 21:10 (tick 415): Mira på väg mot stugan vid 7,14
-- Dag 3 21:10 (tick 415): Grim på väg mot stugan vid 8,23
-## Rapport Dag 4 07:50 (tick 479)
-> Mira vände vid stugan eftersom Sten försvarade den. [template]
-> Grim vände vid stugan eftersom Sten försvarade den. [template]
-> Mira stal 1 mat eftersom stugan hade mat och stod obevakad. [template]
-> Mira erbjuder mat och ett tips om Grim för ved eller skrot. Svara före Dag 5 07:50. [template]
-- Tråd: {"id":"offer-479","npc":"Mira","createdTick":479,"text":"Mira erbjuder mat och ett tips om Grim för ved eller skrot.","stakes":{"answer":"Betala 1 ved eller skrot för 2 mat och ett tips; låg tillit kan leda till svek.","ignore":"Mira går till Grim och risken för räd ökar."},"options":["Ta affären med Mira","Tacka nej"],"expiresTick":623,"expiresClock":"Dag 5 07:50","resolvedLast":{"id":"offer-336","npc":"Viktor","choice":"accept","tick":336,"text":"Viktor räknade skulden som betald eftersom jag pratade med honom."}}
-- Dramatiskt: null
+## Report Day 4 07:50 (tick 479)
+> Bosse told Viktor about Mira found 3 food at the crate because they met [template]
+> The caravan's food target was reached because of your orders. [template]
+> Mira stole 1 food because the cabin had food and was unguarded. [template]
+> A hungry stranger asks for food and offers to help. Answer before Day 4 08:00. [template]
+- Thread: {"id":"dilemma-336","dilemmaId":"stranger","kind":"dilemma","npc":"Stranger","title":"A stranger at the gate","text":"A hungry stranger asks for food and offers to help.","createdTick":336,"expiresTick":480,"expiresClock":"Day 4 08:00","where":{"x":7,"y":16},"options":[{"id":"feed","label":"Give the stranger food","order":"give the stranger food","hint":"Spend 1 food; gain a friend."},{"id":"turn_away","label":"Turn the stranger away","order":"turn the stranger away","hint":"Keep your food; the stranger leaves."}],"stakes":{"answer":"Spend 1 food; gain a friend. Keep your food; the stranger leaves.","ignore":"The stranger told Grim about the cabin because I ignored them; raid risk rose."},"resolvedLast":{"id":"dilemma-192","npc":"Scout","choice":"ignore","tick":336,"text":"The scout moved on with 1 food because I ignored the offer."}}
+- Dramatic: null
 
-## Rapport Dag 4 08:00 (tick 480)
-> Karavanen gav mig frön men lämnade en skuld eftersom vi bara hade 10 mat och 3 varor. [template]
-> Första frosten kom eftersom vintern närmar sig; kalla nätter tar mer energi. [template]
-> Mira erbjuder mat och ett tips om Grim för ved eller skrot. Svara före Dag 5 07:50. [template]
-- Tråd: {"id":"offer-479","npc":"Mira","createdTick":479,"text":"Mira erbjuder mat och ett tips om Grim för ved eller skrot.","stakes":{"answer":"Betala 1 ved eller skrot för 2 mat och ett tips; låg tillit kan leda till svek.","ignore":"Mira går till Grim och risken för räd ökar."},"options":["Ta affären med Mira","Tacka nej"],"expiresTick":623,"expiresClock":"Dag 5 07:50","resolvedLast":{"id":"offer-336","npc":"Viktor","choice":"accept","tick":336,"text":"Viktor räknade skulden som betald eftersom jag pratade med honom."}}
-- Dramatiskt: {"kind":"caravan","outcome":"partial","title":"Karavanen har kommit","text":"Karavanen gav mig frön men lämnade en skuld eftersom vi bara hade 10 mat och 3 varor.","reward":"Frön och en skuld","because":{"what":"10 mat och 3 varor vid ankomsten"}}
+## Report Day 4 08:00 (tick 480)
+> Mira offers a map to a hidden stash for wood. [template]
+> The caravan took a share and I went hungry because we had only 9 food and 4 goods. [template]
+> The first frost arrived because winter is approaching; cold nights drain more energy. [template]
+> Mira offers a map to a hidden stash for wood. Answer before Day 5 08:00. [template]
+- Thread: {"id":"dilemma-480","dilemmaId":"map","kind":"dilemma","npc":"Mira","title":"Mira’s map","text":"Mira offers a map to a hidden stash for wood.","createdTick":480,"expiresTick":624,"expiresClock":"Day 5 08:00","where":{"x":7,"y":16},"options":[{"id":"buy","label":"Buy Mira’s map","order":"buy Mira map","hint":"Spend 1 wood; gain 3 scrap."},{"id":"decline","label":"Decline Mira’s map","order":"decline Mira map","hint":"Keep your wood."}],"stakes":{"answer":"Spend 1 wood; gain 3 scrap. Keep your wood.","ignore":"Mira told Grim about my supplies because I ignored her map offer; raid risk rose."},"resolvedLast":{"id":"dilemma-336","npc":"Stranger","choice":"ignore","tick":480,"text":"The stranger told Grim about the cabin because I ignored them; raid risk rose."}}
+- Dramatic: {"kind":"caravan","outcome":"missed","title":"The caravan has arrived","text":"The caravan took a share and I went hungry because we had only 9 food and 4 goods.","reward":"No reward","because":{"what":"9 food and 4 goods on arrival"}}
 
-## Rapport Dag 4 18:00 (tick 540)
-> Det var lugnt eftersom ingen angrep stugan under tiden. [template]
-> Jag höll koll på förrådet inför karavanen eftersom det är vårt mål. [template]
-> Mira erbjuder mat och ett tips om Grim för ved eller skrot. Svara före Dag 5 07:50. [template]
-- Tråd: {"id":"offer-479","npc":"Mira","createdTick":479,"text":"Mira erbjuder mat och ett tips om Grim för ved eller skrot.","stakes":{"answer":"Betala 1 ved eller skrot för 2 mat och ett tips; låg tillit kan leda till svek.","ignore":"Mira går till Grim och risken för räd ökar."},"options":["Ta affären med Mira","Tacka nej"],"expiresTick":623,"expiresClock":"Dag 5 07:50","resolvedLast":{"id":"offer-336","npc":"Viktor","choice":"accept","tick":336,"text":"Viktor räknade skulden som betald eftersom jag pratade med honom."}}
-- Dramatiskt: null
+## Report Day 4 18:00 (tick 540)
+> Things were quiet because no notable events were recorded. [template]
+> I kept an eye on the caravan goal because it is our next task. [template]
+> Mira offers a map to a hidden stash for wood. Answer before Day 5 08:00. [template]
+- Thread: {"id":"dilemma-480","dilemmaId":"map","kind":"dilemma","npc":"Mira","title":"Mira’s map","text":"Mira offers a map to a hidden stash for wood.","createdTick":480,"expiresTick":624,"expiresClock":"Day 5 08:00","where":{"x":7,"y":16},"options":[{"id":"buy","label":"Buy Mira’s map","order":"buy Mira map","hint":"Spend 1 wood; gain 3 scrap."},{"id":"decline","label":"Decline Mira’s map","order":"decline Mira map","hint":"Keep your wood."}],"stakes":{"answer":"Spend 1 wood; gain 3 scrap. Keep your wood.","ignore":"Mira told Grim about my supplies because I ignored her map offer; raid risk rose."},"resolvedLast":{"id":"dilemma-336","npc":"Stranger","choice":"ignore","tick":480,"text":"The stranger told Grim about the cabin because I ignored them; raid risk rose."}}
+- Dramatic: null
 
-## Händelser
-- Dag 1 08:00 (tick 48): Mira gav mig 2 mat och ett tips om Grim för 1 ved eftersom jag accepterade. Jag gillar inte att betala! {"threadId":"offer-48","playerChoice":"accept","what":"Mira: spelaren tackade ja"}
-- Dag 1 23:00 (tick 138): Mira stal 1 mat eftersom stugan hade mat och stod obevakad. {"day":1,"what":"Mira found 3 food at the crate"}
-- Dag 2 08:00 (tick 192): Sten fick 1 sten och lovade hjälpa mig eftersom jag accepterade. {"threadId":"offer-192","playerChoice":"accept","what":"Sten: spelaren tackade ja"}
-- Dag 2 12:00 (tick 216): Sten kom med 2 mat eftersom jag gav honom sten. {"threadId":"offer-192","playerChoice":"accept","what":"Sten: spelaren tackade ja"}
-- Dag 2 12:00 (tick 216): Karavanens mål för mat är nått tack vare dina order. {"day":2,"what":"gathering and trade orders"}
-- Dag 2 20:00 (tick 264): Grim är på väg mot stugan för att leta förråd. {"what":"Grim söker förråd"}
-- Dag 2 21:50 (tick 275): Grim vände vid stugan eftersom Sten försvarade den. {"what":"stugan försvarades"}
-- Dag 2 23:00 (tick 282): Mira stal 1 mat eftersom stugan hade mat och stod obevakad. {"day":1,"what":"Mira found 3 food at the crate"}
-- Dag 3 08:00 (tick 336): Viktor räknade skulden som betald eftersom jag pratade med honom. {"threadId":"offer-336","playerChoice":"accept","what":"Viktor: spelaren tackade ja"}
-- Dag 3 12:00 (tick 360): Viktor gav mig 1 mat eftersom jag gjorde upp skulden. {"threadId":"offer-336","playerChoice":"accept","what":"Viktor: spelaren tackade ja"}
-- Dag 3 20:00 (tick 408): Grim är på väg mot stugan för att leta förråd. {"what":"Grim söker förråd"}
-- Dag 3 21:20 (tick 416): Mira vände vid stugan eftersom Sten försvarade den. {"what":"stugan försvarades"}
-- Dag 3 21:50 (tick 419): Grim vände vid stugan eftersom Sten försvarade den. {"what":"stugan försvarades"}
-- Dag 3 23:00 (tick 426): Mira stal 1 mat eftersom stugan hade mat och stod obevakad. {"day":1,"what":"Mira found 3 food at the crate"}
-- Dag 4 08:00 (tick 480): Karavanen gav mig frön men lämnade en skuld eftersom vi bara hade 10 mat och 3 varor. {"what":"10 mat och 3 varor vid ankomsten"}
-- Dag 4 08:00 (tick 480): Första frosten kom eftersom vintern närmar sig; kalla nätter tar mer energi. {"what":"vintern närmar sig"}
+## Events
+- Day 1 08:00 (tick 48): Sten needs food to recover. {"what":"The sten is sick situation arose"}
+- Day 1 08:20 (tick 50): Viktor fish undefined
+- Day 1 08:30 (tick 51): Mira found 3 food at the crate {"day":1,"what":"the earlier encounter or available opportunity"}
+- Day 1 08:30 (tick 51): Mira scavenge undefined
+- Day 1 08:30 (tick 51): Sten mine stone undefined
+- Day 1 08:40 (tick 52): Viktor fish undefined
+- Day 1 08:50 (tick 53): Bosse arrived at forest undefined
+- Day 1 09:00 (tick 54): Viktor fish undefined
+- Day 1 09:00 (tick 54): Mira scavenge undefined
+- Day 1 09:00 (tick 54): Grim arrived at town undefined
+- Day 1 09:00 (tick 54): Sten mine stone undefined
+- Day 1 09:10 (tick 55): Bosse chop wood undefined
+- Day 1 09:10 (tick 55): Grim arrived at town undefined
+- Day 1 09:20 (tick 56): Viktor fish undefined
+- Day 1 09:20 (tick 56): Grim arrived at town undefined
+- Day 1 09:30 (tick 57): Bosse chop wood undefined
+- Day 1 09:30 (tick 57): Mira scavenge undefined
+- Day 1 09:30 (tick 57): Grim arrived at town undefined
+- Day 1 09:30 (tick 57): Sten mine stone undefined
+- Day 1 09:40 (tick 58): Viktor fish undefined
+- Day 1 09:40 (tick 58): Grim arrived at town undefined
+- Day 1 09:50 (tick 59): Grim arrived at town undefined
+- Day 1 10:00 (tick 60): Mira told Grim about Mira found 3 food at the crate because they met {"day":1,"what":"the earlier encounter or available opportunity"}
+- Day 1 10:00 (tick 60): Viktor fish undefined
+- Day 1 10:00 (tick 60): Mira scavenge undefined
+- Day 1 10:00 (tick 60): Grim arrived at town undefined
+- Day 1 10:00 (tick 60): Sten mine stone undefined
+- Day 1 10:10 (tick 61): Grim arrived at town undefined
+- Day 1 10:20 (tick 62): Viktor fish undefined
+- Day 1 10:20 (tick 62): Grim arrived at town undefined
+- Day 1 10:30 (tick 63): Mira scavenge undefined
+- Day 1 10:30 (tick 63): Grim arrived at town undefined
+- Day 1 10:30 (tick 63): Sten mine stone undefined
+- Day 1 10:40 (tick 64): Viktor fish undefined
+- Day 1 10:40 (tick 64): Grim arrived at town undefined
+- Day 1 10:50 (tick 65): Grim arrived at town undefined
+- Day 1 11:00 (tick 66): Viktor fish undefined
+- Day 1 11:00 (tick 66): Mira scavenge undefined
+- Day 1 11:00 (tick 66): Grim arrived at town undefined
+- Day 1 11:00 (tick 66): Sten mine stone undefined
+- Day 1 11:10 (tick 67): Grim arrived at town undefined
+- Day 1 11:20 (tick 68): Viktor fish undefined
+- Day 1 11:20 (tick 68): Grim arrived at town undefined
+- Day 1 11:30 (tick 69): Mira scavenge undefined
+- Day 1 11:30 (tick 69): Grim arrived at town undefined
+- Day 1 11:30 (tick 69): Sten mine stone undefined
+- Day 1 11:40 (tick 70): Viktor fish undefined
+- Day 1 11:40 (tick 70): Grim arrived at town undefined
+- Day 1 11:50 (tick 71): Grim arrived at town undefined
+- Day 1 12:00 (tick 72): Viktor fish undefined
+- Day 1 12:00 (tick 72): Mira scavenge undefined
+- Day 1 12:00 (tick 72): Grim arrived at town undefined
+- Day 1 12:00 (tick 72): Sten mine stone undefined
+- Day 1 12:10 (tick 73): Grim arrived at town undefined
+- Day 1 12:20 (tick 74): Bosse arrived at Mira undefined
+- Day 1 12:20 (tick 74): Viktor fish undefined
+- Day 1 12:20 (tick 74): Grim arrived at town undefined
+- Day 1 12:30 (tick 75): Bosse traded with Mira undefined
+- Day 1 12:30 (tick 75): Mira scavenge undefined
+- Day 1 12:30 (tick 75): Grim arrived at town undefined
+- Day 1 12:30 (tick 75): Sten mine stone undefined
+- Day 1 12:40 (tick 76): Viktor fish undefined
+- Day 1 12:40 (tick 76): Grim arrived at town undefined
+- Day 1 12:50 (tick 77): Grim arrived at town undefined
+- Day 1 13:00 (tick 78): Viktor fish undefined
+- Day 1 13:00 (tick 78): Mira scavenge undefined
+- Day 1 13:00 (tick 78): Grim arrived at town undefined
+- Day 1 13:00 (tick 78): Sten mine stone undefined
+- Day 1 13:10 (tick 79): Grim arrived at town undefined
+- Day 1 13:20 (tick 80): Viktor fish undefined
+- Day 1 13:20 (tick 80): Grim arrived at town undefined
+- Day 1 13:30 (tick 81): Mira scavenge undefined
+- Day 1 13:30 (tick 81): Grim arrived at town undefined
+- Day 1 13:30 (tick 81): Sten mine stone undefined
+- Day 1 13:40 (tick 82): Viktor fish undefined
+- Day 1 13:40 (tick 82): Grim arrived at town undefined
+- Day 1 13:50 (tick 83): Grim arrived at town undefined
+- Day 1 14:00 (tick 84): Viktor fish undefined
+- Day 1 14:00 (tick 84): Mira scavenge undefined
+- Day 1 14:00 (tick 84): Grim arrived at town undefined
+- Day 1 14:00 (tick 84): Sten mine stone undefined
+- Day 1 14:10 (tick 85): Grim arrived at town undefined
+- Day 1 14:20 (tick 86): Viktor fish undefined
+- Day 1 14:20 (tick 86): Grim arrived at town undefined
+- Day 1 14:30 (tick 87): Mira scavenge undefined
+- Day 1 14:30 (tick 87): Grim arrived at town undefined
+- Day 1 14:30 (tick 87): Sten mine stone undefined
+- Day 1 14:40 (tick 88): Viktor fish undefined
+- Day 1 14:40 (tick 88): Grim arrived at town undefined
+- Day 1 14:50 (tick 89): Grim arrived at town undefined
+- Day 1 15:00 (tick 90): Viktor fish undefined
+- Day 1 15:00 (tick 90): Mira scavenge undefined
+- Day 1 15:00 (tick 90): Grim arrived at town undefined
+- Day 1 15:00 (tick 90): Sten mine stone undefined
+- Day 1 15:10 (tick 91): Grim arrived at town undefined
+- Day 1 15:20 (tick 92): Bosse arrived at forest undefined
+- Day 1 15:20 (tick 92): Viktor fish undefined
+- Day 1 15:20 (tick 92): Grim arrived at town undefined
+- Day 1 15:30 (tick 93): Mira scavenge undefined
+- Day 1 15:30 (tick 93): Grim arrived at town undefined
+- Day 1 15:30 (tick 93): Sten mine stone undefined
+- Day 1 15:40 (tick 94): Bosse chop wood undefined
+- Day 1 15:40 (tick 94): Viktor fish undefined
+- Day 1 15:40 (tick 94): Grim arrived at town undefined
+- Day 1 15:50 (tick 95): Grim arrived at town undefined
+- Day 1 16:00 (tick 96): Viktor fish undefined
+- Day 1 16:00 (tick 96): Mira scavenge undefined
+- Day 1 16:00 (tick 96): Grim arrived at town undefined
+- Day 1 16:00 (tick 96): Sten mine stone undefined
+- Day 1 16:10 (tick 97): Grim arrived at town undefined
+- Day 1 16:20 (tick 98): Viktor fish undefined
+- Day 1 16:20 (tick 98): Grim arrived at town undefined
+- Day 1 16:30 (tick 99): Bosse arrived at cabin undefined
+- Day 1 16:30 (tick 99): Grim arrived at town undefined
+- Day 1 16:30 (tick 99): Sten mine stone undefined
+- Day 1 16:40 (tick 100): Bosse store items undefined
+- Day 1 16:40 (tick 100): Viktor fish undefined
+- Day 1 16:40 (tick 100): Grim arrived at town undefined
+- Day 1 16:50 (tick 101): Grim arrived at town undefined
+- Day 1 17:00 (tick 102): Viktor fish undefined
+- Day 1 17:00 (tick 102): Grim arrived at town undefined
+- Day 1 17:00 (tick 102): Sten mine stone undefined
+- Day 1 17:10 (tick 103): Grim arrived at town undefined
+- Day 1 17:20 (tick 104): Viktor fish undefined
+- Day 1 17:20 (tick 104): Grim arrived at town undefined
+- Day 1 17:30 (tick 105): Bosse arrived at forest undefined
+- Day 1 17:30 (tick 105): Grim arrived at town undefined
+- Day 1 17:30 (tick 105): Sten mine stone undefined
+- Day 1 17:40 (tick 106): Viktor fish undefined
+- Day 1 17:40 (tick 106): Grim arrived at town undefined
+- Day 1 17:50 (tick 107): Bosse chop wood undefined
+- Day 1 17:50 (tick 107): Grim arrived at town undefined
+- Day 1 18:00 (tick 108): Viktor fish undefined
+- Day 1 18:00 (tick 108): Grim arrived at town undefined
+- Day 1 18:00 (tick 108): Sten mine stone undefined
+- Day 1 18:10 (tick 109): Bosse chop wood undefined
+- Day 1 18:10 (tick 109): Grim arrived at town undefined
+- Day 1 18:20 (tick 110): Viktor fish undefined
+- Day 1 18:20 (tick 110): Mira arrived at mountain undefined
+- Day 1 18:20 (tick 110): Grim arrived at town undefined
+- Day 1 18:30 (tick 111): Grim arrived at town undefined
+- Day 1 18:30 (tick 111): Sten mine stone undefined
+- Day 1 18:40 (tick 112): Viktor fish undefined
+- Day 1 18:40 (tick 112): Grim arrived at town undefined
+- Day 1 18:50 (tick 113): Grim arrived at town undefined
+- Day 1 19:00 (tick 114): Bosse arrived at cabin undefined
+- Day 1 19:00 (tick 114): Viktor fish undefined
+- Day 1 19:00 (tick 114): Grim arrived at town undefined
+- Day 1 19:00 (tick 114): Sten mine stone undefined
+- Day 1 19:10 (tick 115): Bosse store items undefined
+- Day 1 19:10 (tick 115): Grim arrived at town undefined
+- Day 1 19:20 (tick 116): Viktor fish undefined
+- Day 1 19:20 (tick 116): Grim arrived at town undefined
+- Day 1 19:30 (tick 117): Grim arrived at town undefined
+- Day 1 19:30 (tick 117): Sten mine stone undefined
+- Day 1 19:40 (tick 118): Viktor fish undefined
+- Day 1 19:40 (tick 118): Grim arrived at town undefined
+- Day 1 19:50 (tick 119): Grim arrived at town undefined
+- Day 1 20:00 (tick 120): Bosse arrived at forest undefined
+- Day 1 20:00 (tick 120): Viktor fish undefined
+- Day 1 20:00 (tick 120): Sten mine stone undefined
+- Day 1 20:20 (tick 122): Bosse chop wood undefined
+- Day 1 20:20 (tick 122): Viktor wait undefined
+- Day 1 20:40 (tick 124): Bosse chop wood undefined
+- Day 1 20:40 (tick 124): Viktor wait undefined
+- Day 1 21:00 (tick 126): Viktor wait undefined
+- Day 1 21:00 (tick 126): Sten sleep undefined
+- Day 1 21:20 (tick 128): Viktor wait undefined
+- Day 1 21:30 (tick 129): Bosse arrived at cabin undefined
+- Day 1 21:30 (tick 129): Mira arrived at cabin undefined
+- Day 1 21:40 (tick 130): Bosse store items undefined
+- Day 1 21:40 (tick 130): Viktor wait undefined
+- Day 1 21:40 (tick 130): Mira arrived at cabin undefined
+- Day 1 21:50 (tick 131): Mira arrived at cabin undefined
+- Day 1 21:50 (tick 131): Grim arrived at cabin undefined
+- Day 1 22:00 (tick 132): Viktor wait undefined
+- Day 1 22:00 (tick 132): Mira arrived at cabin undefined
+- Day 1 22:00 (tick 132): Grim arrived at cabin undefined
+- Day 1 22:00 (tick 132): Sten sleep undefined
+- Day 1 22:10 (tick 133): Mira arrived at cabin undefined
+- Day 1 22:10 (tick 133): Grim arrived at cabin undefined
+- Day 1 22:20 (tick 134): Viktor wait undefined
+- Day 1 22:20 (tick 134): Mira arrived at cabin undefined
+- Day 1 22:20 (tick 134): Grim arrived at cabin undefined
+- Day 1 22:30 (tick 135): Bosse arrived at forest undefined
+- Day 1 22:30 (tick 135): Mira arrived at cabin undefined
+- Day 1 22:30 (tick 135): Grim arrived at cabin undefined
+- Day 1 22:40 (tick 136): Viktor wait undefined
+- Day 1 22:40 (tick 136): Mira arrived at cabin undefined
+- Day 1 22:40 (tick 136): Grim arrived at cabin undefined
+- Day 1 22:50 (tick 137): Bosse chop wood undefined
+- Day 1 22:50 (tick 137): Mira arrived at cabin undefined
+- Day 1 22:50 (tick 137): Grim arrived at cabin undefined
+- Day 1 23:00 (tick 138): Mira stole 1 food because the cabin had food and was unguarded. {"day":1,"what":"Mira found 3 food at the crate"}
+- Day 1 23:00 (tick 138): Viktor wait undefined
+- Day 1 23:00 (tick 138): Mira arrived at cabin undefined
+- Day 1 23:00 (tick 138): Grim arrived at cabin undefined
+- Day 1 23:00 (tick 138): Sten sleep undefined
+- Day 1 23:10 (tick 139): Bosse chop wood undefined
+- Day 1 23:10 (tick 139): Mira arrived at cabin undefined
+- Day 1 23:10 (tick 139): Grim arrived at cabin undefined
+- Day 1 23:20 (tick 140): Viktor wait undefined
+- Day 1 23:20 (tick 140): Mira arrived at cabin undefined
+- Day 1 23:20 (tick 140): Grim arrived at cabin undefined
+- Day 1 23:30 (tick 141): Mira arrived at cabin undefined
+- Day 1 23:30 (tick 141): Grim arrived at cabin undefined
+- Day 1 23:40 (tick 142): Viktor wait undefined
+- Day 1 23:40 (tick 142): Mira arrived at cabin undefined
+- Day 1 23:40 (tick 142): Grim arrived at cabin undefined
+- Day 1 23:50 (tick 143): Mira arrived at cabin undefined
+- Day 1 23:50 (tick 143): Grim arrived at cabin undefined
+- Day 2 00:00 (tick 144): Bosse arrived at cabin undefined
+- Day 2 00:00 (tick 144): Viktor wait undefined
+- Day 2 00:00 (tick 144): Mira arrived at cabin undefined
+- Day 2 00:00 (tick 144): Grim arrived at cabin undefined
+- Day 2 00:00 (tick 144): Sten sleep undefined
+- Day 2 00:10 (tick 145): Bosse store items undefined
+- Day 2 00:10 (tick 145): Mira arrived at cabin undefined
+- Day 2 00:10 (tick 145): Grim arrived at cabin undefined
+- Day 2 00:20 (tick 146): Viktor wait undefined
+- Day 2 00:20 (tick 146): Mira arrived at cabin undefined
+- Day 2 00:20 (tick 146): Grim arrived at cabin undefined
+- Day 2 00:30 (tick 147): Mira arrived at cabin undefined
+- Day 2 00:30 (tick 147): Grim arrived at cabin undefined
+- Day 2 00:40 (tick 148): Viktor wait undefined
+- Day 2 00:40 (tick 148): Mira arrived at cabin undefined
+- Day 2 00:40 (tick 148): Grim arrived at cabin undefined
+- Day 2 00:50 (tick 149): Mira arrived at cabin undefined
+- Day 2 00:50 (tick 149): Grim arrived at cabin undefined
+- Day 2 01:00 (tick 150): Bosse arrived at forest undefined
+- Day 2 01:00 (tick 150): Viktor wait undefined
+- Day 2 01:00 (tick 150): Mira arrived at cabin undefined
+- Day 2 01:00 (tick 150): Grim arrived at cabin undefined
+- Day 2 01:00 (tick 150): Sten sleep undefined
+- Day 2 01:10 (tick 151): Mira arrived at cabin undefined
+- Day 2 01:10 (tick 151): Grim arrived at cabin undefined
+- Day 2 01:20 (tick 152): Bosse chop wood undefined
+- Day 2 01:20 (tick 152): Viktor wait undefined
+- Day 2 01:20 (tick 152): Mira arrived at cabin undefined
+- Day 2 01:20 (tick 152): Grim arrived at cabin undefined
+- Day 2 01:30 (tick 153): Mira arrived at cabin undefined
+- Day 2 01:30 (tick 153): Grim arrived at cabin undefined
+- Day 2 01:40 (tick 154): Bosse chop wood undefined
+- Day 2 01:40 (tick 154): Viktor wait undefined
+- Day 2 01:40 (tick 154): Mira arrived at cabin undefined
+- Day 2 01:40 (tick 154): Grim arrived at cabin undefined
+- Day 2 01:50 (tick 155): Mira arrived at cabin undefined
+- Day 2 01:50 (tick 155): Grim arrived at cabin undefined
+- Day 2 02:00 (tick 156): Bosse chop wood undefined
+- Day 2 02:00 (tick 156): Viktor wait undefined
+- Day 2 02:00 (tick 156): Mira arrived at cabin undefined
+- Day 2 02:00 (tick 156): Grim arrived at cabin undefined
+- Day 2 02:00 (tick 156): Sten sleep undefined
+- Day 2 02:10 (tick 157): Mira arrived at cabin undefined
+- Day 2 02:10 (tick 157): Grim arrived at cabin undefined
+- Day 2 02:20 (tick 158): Bosse chop wood undefined
+- Day 2 02:20 (tick 158): Viktor wait undefined
+- Day 2 02:20 (tick 158): Mira arrived at cabin undefined
+- Day 2 02:20 (tick 158): Grim arrived at cabin undefined
+- Day 2 02:30 (tick 159): Grim arrived at cabin undefined
+- Day 2 02:40 (tick 160): Bosse chop wood undefined
+- Day 2 02:40 (tick 160): Viktor wait undefined
+- Day 2 02:40 (tick 160): Grim arrived at cabin undefined
+- Day 2 02:50 (tick 161): Grim arrived at cabin undefined
+- Day 2 03:00 (tick 162): Bosse wait undefined
+- Day 2 03:00 (tick 162): Viktor wait undefined
+- Day 2 03:00 (tick 162): Grim arrived at cabin undefined
+- Day 2 03:00 (tick 162): Sten sleep undefined
+- Day 2 03:10 (tick 163): Grim arrived at cabin undefined
+- Day 2 03:20 (tick 164): Bosse wait undefined
+- Day 2 03:20 (tick 164): Viktor wait undefined
+- Day 2 03:20 (tick 164): Grim arrived at cabin undefined
+- Day 2 03:30 (tick 165): Grim arrived at cabin undefined
+- Day 2 03:40 (tick 166): Bosse wait undefined
+- Day 2 03:40 (tick 166): Viktor wait undefined
+- Day 2 03:40 (tick 166): Grim arrived at cabin undefined
+- Day 2 03:50 (tick 167): Grim arrived at cabin undefined
+- Day 2 04:00 (tick 168): Bosse wait undefined
+- Day 2 04:00 (tick 168): Viktor wait undefined
+- Day 2 04:00 (tick 168): Grim arrived at cabin undefined
+- Day 2 04:00 (tick 168): Sten sleep undefined
+- Day 2 04:10 (tick 169): Grim arrived at cabin undefined
+- Day 2 04:20 (tick 170): Bosse wait undefined
+- Day 2 04:20 (tick 170): Viktor wait undefined
+- Day 2 04:20 (tick 170): Mira arrived at town undefined
+- Day 2 04:20 (tick 170): Grim arrived at cabin undefined
+- Day 2 04:30 (tick 171): Grim arrived at cabin undefined
+- Day 2 04:40 (tick 172): Bosse wait undefined
+- Day 2 04:40 (tick 172): Viktor wait undefined
+- Day 2 04:40 (tick 172): Grim arrived at cabin undefined
+- Day 2 04:50 (tick 173): Grim arrived at cabin undefined
+- Day 2 05:00 (tick 174): Bosse wait undefined
+- Day 2 05:00 (tick 174): Viktor wait undefined
+- Day 2 05:00 (tick 174): Grim arrived at cabin undefined
+- Day 2 05:00 (tick 174): Sten sleep undefined
+- Day 2 05:10 (tick 175): Grim arrived at cabin undefined
+- Day 2 05:20 (tick 176): Bosse wait undefined
+- Day 2 05:20 (tick 176): Viktor wait undefined
+- Day 2 05:20 (tick 176): Grim arrived at cabin undefined
+- Day 2 05:30 (tick 177): Grim arrived at cabin undefined
+- Day 2 05:40 (tick 178): Bosse wait undefined
+- Day 2 05:40 (tick 178): Viktor wait undefined
+- Day 2 05:40 (tick 178): Grim arrived at cabin undefined
+- Day 2 05:50 (tick 179): Grim arrived at cabin undefined
+- Day 2 06:00 (tick 180): Bosse wait undefined
+- Day 2 06:00 (tick 180): Viktor wait undefined
+- Day 2 06:00 (tick 180): Sten sleep undefined
+- Day 2 06:20 (tick 182): Bosse wait undefined
+- Day 2 06:20 (tick 182): Viktor fish undefined
+- Day 2 06:30 (tick 183): Sten mine stone undefined
+- Day 2 06:40 (tick 184): Bosse wait undefined
+- Day 2 06:40 (tick 184): Viktor fish undefined
+- Day 2 06:40 (tick 184): Mira arrived at mountain undefined
+- Day 2 07:00 (tick 186): Bosse wait undefined
+- Day 2 07:00 (tick 186): Viktor fish undefined
+- Day 2 07:00 (tick 186): Mira wait undefined
+- Day 2 07:00 (tick 186): Sten mine stone undefined
+- Day 2 07:20 (tick 188): Bosse wait undefined
+- Day 2 07:20 (tick 188): Viktor fish undefined
+- Day 2 07:20 (tick 188): Mira wait undefined
+- Day 2 07:30 (tick 189): Sten mine stone undefined
+- Day 2 07:40 (tick 190): Bosse wait undefined
+- Day 2 07:40 (tick 190): Viktor fish undefined
+- Day 2 07:40 (tick 190): Mira wait undefined
+- Day 2 07:50 (tick 191): Grim arrived at town undefined
+- Day 2 08:00 (tick 192): Sten took 1 food and left because I ignored his illness. I should have made up my mind. {"threadId":"dilemma-48","choiceId":"ignore","playerChoice":"ignore","text":"Ignored until expiry","what":"The player did not answer"}
+- Day 2 08:00 (tick 192): A scout offers to exchange wood for food. {"what":"The the caravan scout situation arose"}
+- Day 2 08:00 (tick 192): Mira told Sten about Mira found 3 food at the crate because they met {"day":2,"what":"the earlier encounter or available opportunity"}
+- Day 2 08:00 (tick 192): Bosse wait undefined
+- Day 2 08:00 (tick 192): Viktor fish undefined
+- Day 2 08:00 (tick 192): Mira wait undefined
+- Day 2 08:00 (tick 192): Grim arrived at town undefined
+- Day 2 08:00 (tick 192): Sten mine stone undefined
+- Day 2 08:10 (tick 193): Grim arrived at town undefined
+- Day 2 08:20 (tick 194): Viktor fish undefined
+- Day 2 08:20 (tick 194): Grim arrived at town undefined
+- Day 2 08:30 (tick 195): Grim arrived at town undefined
+- Day 2 08:30 (tick 195): Sten mine stone undefined
+- Day 2 08:40 (tick 196): Viktor fish undefined
+- Day 2 08:40 (tick 196): Grim arrived at town undefined
+- Day 2 08:50 (tick 197): Grim arrived at town undefined
+- Day 2 09:00 (tick 198): Viktor fish undefined
+- Day 2 09:00 (tick 198): Grim arrived at town undefined
+- Day 2 09:00 (tick 198): Sten mine stone undefined
+- Day 2 09:10 (tick 199): Grim arrived at town undefined
+- Day 2 09:20 (tick 200): Viktor fish undefined
+- Day 2 09:20 (tick 200): Grim arrived at town undefined
+- Day 2 09:30 (tick 201): Grim arrived at town undefined
+- Day 2 09:30 (tick 201): Sten mine stone undefined
+- Day 2 09:40 (tick 202): Viktor fish undefined
+- Day 2 09:40 (tick 202): Grim arrived at town undefined
+- Day 2 09:50 (tick 203): Grim arrived at town undefined
+- Day 2 10:00 (tick 204): Viktor fish undefined
+- Day 2 10:00 (tick 204): Grim arrived at town undefined
+- Day 2 10:00 (tick 204): Sten mine stone undefined
+- Day 2 10:10 (tick 205): Grim arrived at town undefined
+- Day 2 10:20 (tick 206): Bosse arrived at Sten undefined
+- Day 2 10:20 (tick 206): Viktor fish undefined
+- Day 2 10:20 (tick 206): Mira arrived at town undefined
+- Day 2 10:20 (tick 206): Grim arrived at town undefined
+- Day 2 10:30 (tick 207): Bosse talk to undefined
+- Day 2 10:30 (tick 207): Grim arrived at town undefined
+- Day 2 10:30 (tick 207): Sten mine stone undefined
+- Day 2 10:40 (tick 208): Viktor fish undefined
+- Day 2 10:40 (tick 208): Grim arrived at town undefined
+- Day 2 10:50 (tick 209): Bosse wait undefined
+- Day 2 10:50 (tick 209): Mira scavenge undefined
+- Day 2 10:50 (tick 209): Grim arrived at town undefined
+- Day 2 11:00 (tick 210): Viktor fish undefined
+- Day 2 11:00 (tick 210): Grim arrived at town undefined
+- Day 2 11:00 (tick 210): Sten mine stone undefined
+- Day 2 11:10 (tick 211): Bosse wait undefined
+- Day 2 11:10 (tick 211): Grim arrived at town undefined
+- Day 2 11:20 (tick 212): Viktor fish undefined
+- Day 2 11:20 (tick 212): Mira scavenge undefined
+- Day 2 11:20 (tick 212): Grim arrived at town undefined
+- Day 2 11:30 (tick 213): Bosse wait undefined
+- Day 2 11:30 (tick 213): Grim arrived at town undefined
+- Day 2 11:30 (tick 213): Sten mine stone undefined
+- Day 2 11:40 (tick 214): Viktor fish undefined
+- Day 2 11:40 (tick 214): Grim arrived at town undefined
+- Day 2 11:50 (tick 215): Bosse wait undefined
+- Day 2 11:50 (tick 215): Mira scavenge undefined
+- Day 2 11:50 (tick 215): Grim arrived at town undefined
+- Day 2 12:00 (tick 216): Sten told Bosse about Mira found 3 food at the crate because they met {"day":2,"what":"the earlier encounter or available opportunity"}
+- Day 2 12:00 (tick 216): Viktor fish undefined
+- Day 2 12:00 (tick 216): Grim arrived at town undefined
+- Day 2 12:00 (tick 216): Sten mine stone undefined
+- Day 2 12:10 (tick 217): Bosse wait undefined
+- Day 2 12:10 (tick 217): Grim arrived at town undefined
+- Day 2 12:20 (tick 218): Viktor fish undefined
+- Day 2 12:20 (tick 218): Mira scavenge undefined
+- Day 2 12:20 (tick 218): Grim arrived at town undefined
+- Day 2 12:30 (tick 219): Bosse wait undefined
+- Day 2 12:30 (tick 219): Grim arrived at town undefined
+- Day 2 12:30 (tick 219): Sten mine stone undefined
+- Day 2 12:40 (tick 220): Viktor fish undefined
+- Day 2 12:40 (tick 220): Grim arrived at town undefined
+- Day 2 12:50 (tick 221): Bosse wait undefined
+- Day 2 12:50 (tick 221): Mira scavenge undefined
+- Day 2 12:50 (tick 221): Grim arrived at town undefined
+- Day 2 13:00 (tick 222): Viktor fish undefined
+- Day 2 13:00 (tick 222): Grim arrived at town undefined
+- Day 2 13:00 (tick 222): Sten mine stone undefined
+- Day 2 13:10 (tick 223): Bosse wait undefined
+- Day 2 13:10 (tick 223): Grim arrived at town undefined
+- Day 2 13:20 (tick 224): Viktor fish undefined
+- Day 2 13:20 (tick 224): Mira scavenge undefined
+- Day 2 13:20 (tick 224): Grim arrived at town undefined
+- Day 2 13:30 (tick 225): Bosse wait undefined
+- Day 2 13:30 (tick 225): Grim arrived at town undefined
+- Day 2 13:30 (tick 225): Sten mine stone undefined
+- Day 2 13:40 (tick 226): Viktor fish undefined
+- Day 2 13:40 (tick 226): Grim arrived at town undefined
+- Day 2 13:50 (tick 227): Bosse wait undefined
+- Day 2 13:50 (tick 227): Mira scavenge undefined
+- Day 2 13:50 (tick 227): Grim arrived at town undefined
+- Day 2 14:00 (tick 228): Viktor fish undefined
+- Day 2 14:00 (tick 228): Grim arrived at town undefined
+- Day 2 14:00 (tick 228): Sten mine stone undefined
+- Day 2 14:10 (tick 229): Bosse wait undefined
+- Day 2 14:10 (tick 229): Grim arrived at town undefined
+- Day 2 14:20 (tick 230): Viktor fish undefined
+- Day 2 14:20 (tick 230): Mira scavenge undefined
+- Day 2 14:20 (tick 230): Grim arrived at town undefined
+- Day 2 14:30 (tick 231): Bosse wait undefined
+- Day 2 14:30 (tick 231): Grim arrived at town undefined
+- Day 2 14:30 (tick 231): Sten mine stone undefined
+- Day 2 14:40 (tick 232): Viktor fish undefined
+- Day 2 14:40 (tick 232): Grim arrived at town undefined
+- Day 2 14:50 (tick 233): Bosse wait undefined
+- Day 2 14:50 (tick 233): Mira scavenge undefined
+- Day 2 14:50 (tick 233): Grim arrived at town undefined
+- Day 2 15:00 (tick 234): Viktor fish undefined
+- Day 2 15:00 (tick 234): Grim arrived at town undefined
+- Day 2 15:00 (tick 234): Sten mine stone undefined
+- Day 2 15:10 (tick 235): Bosse wait undefined
+- Day 2 15:10 (tick 235): Grim arrived at town undefined
+- Day 2 15:20 (tick 236): Viktor fish undefined
+- Day 2 15:20 (tick 236): Mira scavenge undefined
+- Day 2 15:20 (tick 236): Grim arrived at town undefined
+- Day 2 15:30 (tick 237): Bosse wait undefined
+- Day 2 15:30 (tick 237): Grim arrived at town undefined
+- Day 2 15:30 (tick 237): Sten mine stone undefined
+- Day 2 15:40 (tick 238): Viktor fish undefined
+- Day 2 15:40 (tick 238): Grim arrived at town undefined
+- Day 2 15:50 (tick 239): Bosse wait undefined
+- Day 2 15:50 (tick 239): Mira scavenge undefined
+- Day 2 15:50 (tick 239): Grim arrived at town undefined
+- Day 2 16:00 (tick 240): Viktor fish undefined
+- Day 2 16:00 (tick 240): Grim arrived at town undefined
+- Day 2 16:00 (tick 240): Sten mine stone undefined
+- Day 2 16:10 (tick 241): Bosse wait undefined
+- Day 2 16:10 (tick 241): Grim arrived at town undefined
+- Day 2 16:20 (tick 242): Viktor fish undefined
+- Day 2 16:20 (tick 242): Grim arrived at town undefined
+- Day 2 16:30 (tick 243): Bosse wait undefined
+- Day 2 16:30 (tick 243): Grim arrived at town undefined
+- Day 2 16:30 (tick 243): Sten mine stone undefined
+- Day 2 16:40 (tick 244): Viktor fish undefined
+- Day 2 16:40 (tick 244): Grim arrived at town undefined
+- Day 2 16:50 (tick 245): Bosse wait undefined
+- Day 2 16:50 (tick 245): Grim arrived at town undefined
+- Day 2 17:00 (tick 246): Viktor fish undefined
+- Day 2 17:00 (tick 246): Grim arrived at town undefined
+- Day 2 17:00 (tick 246): Sten mine stone undefined
+- Day 2 17:10 (tick 247): Bosse wait undefined
+- Day 2 17:10 (tick 247): Grim arrived at town undefined
+- Day 2 17:20 (tick 248): Viktor fish undefined
+- Day 2 17:20 (tick 248): Grim arrived at town undefined
+- Day 2 17:30 (tick 249): Bosse wait undefined
+- Day 2 17:30 (tick 249): Grim arrived at town undefined
+- Day 2 17:30 (tick 249): Sten mine stone undefined
+- Day 2 17:40 (tick 250): Viktor fish undefined
+- Day 2 17:40 (tick 250): Grim arrived at town undefined
+- Day 2 17:50 (tick 251): Bosse wait undefined
+- Day 2 17:50 (tick 251): Grim arrived at town undefined
+- Day 2 18:00 (tick 252): Viktor fish undefined
+- Day 2 18:00 (tick 252): Grim arrived at town undefined
+- Day 2 18:00 (tick 252): Sten mine stone undefined
+- Day 2 18:10 (tick 253): Bosse wait undefined
+- Day 2 18:10 (tick 253): Mira arrived at mountain undefined
+- Day 2 18:10 (tick 253): Grim arrived at town undefined
+- Day 2 18:20 (tick 254): Viktor fish undefined
+- Day 2 18:20 (tick 254): Grim arrived at town undefined
+- Day 2 18:30 (tick 255): Bosse wait undefined
+- Day 2 18:30 (tick 255): Grim arrived at town undefined
+- Day 2 18:30 (tick 255): Sten mine stone undefined
+- Day 2 18:40 (tick 256): Viktor fish undefined
+- Day 2 18:40 (tick 256): Grim arrived at town undefined
+- Day 2 18:50 (tick 257): Bosse wait undefined
+- Day 2 18:50 (tick 257): Grim arrived at town undefined
+- Day 2 19:00 (tick 258): Viktor fish undefined
+- Day 2 19:00 (tick 258): Grim arrived at town undefined
+- Day 2 19:00 (tick 258): Sten mine stone undefined
+- Day 2 19:10 (tick 259): Bosse wait undefined
+- Day 2 19:10 (tick 259): Grim arrived at town undefined
+- Day 2 19:20 (tick 260): Viktor fish undefined
+- Day 2 19:20 (tick 260): Grim arrived at town undefined
+- Day 2 19:30 (tick 261): Bosse wait undefined
+- Day 2 19:30 (tick 261): Grim arrived at town undefined
+- Day 2 19:30 (tick 261): Sten mine stone undefined
+- Day 2 19:40 (tick 262): Viktor fish undefined
+- Day 2 19:40 (tick 262): Grim arrived at town undefined
+- Day 2 19:50 (tick 263): Bosse wait undefined
+- Day 2 19:50 (tick 263): Grim arrived at town undefined
+- Day 2 20:00 (tick 264): Viktor fish undefined
+- Day 2 20:00 (tick 264): Sten mine stone undefined
+- Day 2 20:00 (tick 264): Grim is heading to the cabin for supplies. {"what":"Grim seeks supplies"}
+- Day 2 20:10 (tick 265): Bosse wait undefined
+- Day 2 20:20 (tick 266): Viktor wait undefined
+- Day 2 20:30 (tick 267): Bosse wait undefined
+- Day 2 20:40 (tick 268): Viktor wait undefined
+- Day 2 20:50 (tick 269): Bosse wait undefined
+- Day 2 21:00 (tick 270): Viktor wait undefined
+- Day 2 21:00 (tick 270): Sten sleep undefined
+- Day 2 21:10 (tick 271): Bosse wait undefined
+- Day 2 21:20 (tick 272): Viktor wait undefined
+- Day 2 21:20 (tick 272): Mira arrived at cabin undefined
+- Day 2 21:30 (tick 273): Bosse wait undefined
+- Day 2 21:30 (tick 273): Mira arrived at cabin undefined
+- Day 2 21:40 (tick 274): Viktor wait undefined
+- Day 2 21:40 (tick 274): Mira arrived at cabin undefined
+- Day 2 21:50 (tick 275): Bosse wait undefined
+- Day 2 21:50 (tick 275): Mira arrived at cabin undefined
+- Day 2 21:50 (tick 275): Grim arrived at cabin undefined
+- Day 2 21:50 (tick 275): Grim reached the cabin and took 1 food because it was unguarded. {"what":"the cabin was unguarded"}
+- Day 2 22:00 (tick 276): Viktor wait undefined
+- Day 2 22:00 (tick 276): Mira arrived at cabin undefined
+- Day 2 22:00 (tick 276): Grim arrived at cabin undefined
+- Day 2 22:00 (tick 276): Sten sleep undefined
+- Day 2 22:10 (tick 277): Bosse wait undefined
+- Day 2 22:10 (tick 277): Mira arrived at cabin undefined
+- Day 2 22:10 (tick 277): Grim arrived at cabin undefined
+- Day 2 22:20 (tick 278): Viktor wait undefined
+- Day 2 22:20 (tick 278): Mira arrived at cabin undefined
+- Day 2 22:20 (tick 278): Grim arrived at cabin undefined
+- Day 2 22:30 (tick 279): Bosse wait undefined
+- Day 2 22:30 (tick 279): Mira arrived at cabin undefined
+- Day 2 22:30 (tick 279): Grim arrived at cabin undefined
+- Day 2 22:40 (tick 280): Viktor wait undefined
+- Day 2 22:40 (tick 280): Mira arrived at cabin undefined
+- Day 2 22:40 (tick 280): Grim arrived at cabin undefined
+- Day 2 22:50 (tick 281): Bosse wait undefined
+- Day 2 22:50 (tick 281): Mira arrived at cabin undefined
+- Day 2 22:50 (tick 281): Grim arrived at cabin undefined
+- Day 2 23:00 (tick 282): Mira stole 1 food because the cabin had food and was unguarded. {"day":1,"what":"Mira found 3 food at the crate"}
+- Day 2 23:00 (tick 282): Viktor wait undefined
+- Day 2 23:00 (tick 282): Mira arrived at cabin undefined
+- Day 2 23:00 (tick 282): Grim arrived at cabin undefined
+- Day 2 23:00 (tick 282): Sten sleep undefined
+- Day 2 23:10 (tick 283): Bosse wait undefined
+- Day 2 23:10 (tick 283): Mira arrived at cabin undefined
+- Day 2 23:10 (tick 283): Grim arrived at cabin undefined
+- Day 2 23:20 (tick 284): Viktor wait undefined
+- Day 2 23:20 (tick 284): Mira arrived at cabin undefined
+- Day 2 23:20 (tick 284): Grim arrived at cabin undefined
+- Day 2 23:30 (tick 285): Bosse wait undefined
+- Day 2 23:30 (tick 285): Mira arrived at cabin undefined
+- Day 2 23:30 (tick 285): Grim arrived at cabin undefined
+- Day 2 23:40 (tick 286): Viktor wait undefined
+- Day 2 23:40 (tick 286): Mira arrived at cabin undefined
+- Day 2 23:40 (tick 286): Grim arrived at cabin undefined
+- Day 2 23:50 (tick 287): Bosse wait undefined
+- Day 2 23:50 (tick 287): Mira arrived at cabin undefined
+- Day 2 23:50 (tick 287): Grim arrived at cabin undefined
+- Day 3 00:00 (tick 288): Viktor wait undefined
+- Day 3 00:00 (tick 288): Mira arrived at cabin undefined
+- Day 3 00:00 (tick 288): Grim arrived at cabin undefined
+- Day 3 00:00 (tick 288): Sten sleep undefined
+- Day 3 00:10 (tick 289): Bosse wait undefined
+- Day 3 00:10 (tick 289): Mira arrived at cabin undefined
+- Day 3 00:10 (tick 289): Grim arrived at cabin undefined
+- Day 3 00:20 (tick 290): Viktor wait undefined
+- Day 3 00:20 (tick 290): Mira arrived at cabin undefined
+- Day 3 00:20 (tick 290): Grim arrived at cabin undefined
+- Day 3 00:30 (tick 291): Bosse wait undefined
+- Day 3 00:30 (tick 291): Mira arrived at cabin undefined
+- Day 3 00:30 (tick 291): Grim arrived at cabin undefined
+- Day 3 00:40 (tick 292): Viktor wait undefined
+- Day 3 00:40 (tick 292): Mira arrived at cabin undefined
+- Day 3 00:40 (tick 292): Grim arrived at cabin undefined
+- Day 3 00:50 (tick 293): Bosse wait undefined
+- Day 3 00:50 (tick 293): Mira arrived at cabin undefined
+- Day 3 00:50 (tick 293): Grim arrived at cabin undefined
+- Day 3 01:00 (tick 294): Viktor wait undefined
+- Day 3 01:00 (tick 294): Mira arrived at cabin undefined
+- Day 3 01:00 (tick 294): Grim arrived at cabin undefined
+- Day 3 01:00 (tick 294): Sten sleep undefined
+- Day 3 01:10 (tick 295): Bosse wait undefined
+- Day 3 01:10 (tick 295): Mira arrived at cabin undefined
+- Day 3 01:10 (tick 295): Grim arrived at cabin undefined
+- Day 3 01:20 (tick 296): Viktor wait undefined
+- Day 3 01:20 (tick 296): Mira arrived at cabin undefined
+- Day 3 01:20 (tick 296): Grim arrived at cabin undefined
+- Day 3 01:30 (tick 297): Bosse wait undefined
+- Day 3 01:30 (tick 297): Mira arrived at cabin undefined
+- Day 3 01:30 (tick 297): Grim arrived at cabin undefined
+- Day 3 01:40 (tick 298): Viktor wait undefined
+- Day 3 02:00 (tick 300): Sten sleep undefined
+- Day 3 02:30 (tick 303): Bosse sleep undefined
+- Day 3 02:30 (tick 303): Mira sleep undefined
+- Day 3 02:30 (tick 303): Grim sleep undefined
+- Day 3 02:40 (tick 304): Viktor sleep undefined
+- Day 3 02:40 (tick 304): Grim arrived at cabin undefined
+- Day 3 02:50 (tick 305): Bosse wait undefined
+- Day 3 02:50 (tick 305): Grim arrived at cabin undefined
+- Day 3 03:00 (tick 306): Viktor wait undefined
+- Day 3 03:00 (tick 306): Grim arrived at cabin undefined
+- Day 3 03:00 (tick 306): Sten sleep undefined
+- Day 3 03:10 (tick 307): Bosse wait undefined
+- Day 3 03:10 (tick 307): Grim arrived at cabin undefined
+- Day 3 03:20 (tick 308): Viktor wait undefined
+- Day 3 03:20 (tick 308): Grim arrived at cabin undefined
+- Day 3 03:30 (tick 309): Bosse wait undefined
+- Day 3 03:30 (tick 309): Grim arrived at cabin undefined
+- Day 3 03:40 (tick 310): Viktor wait undefined
+- Day 3 03:40 (tick 310): Grim arrived at cabin undefined
+- Day 3 03:50 (tick 311): Bosse wait undefined
+- Day 3 03:50 (tick 311): Grim arrived at cabin undefined
+- Day 3 04:00 (tick 312): Viktor wait undefined
+- Day 3 04:00 (tick 312): Grim arrived at cabin undefined
+- Day 3 04:00 (tick 312): Sten sleep undefined
+- Day 3 04:10 (tick 313): Bosse wait undefined
+- Day 3 04:10 (tick 313): Grim arrived at cabin undefined
+- Day 3 04:20 (tick 314): Viktor wait undefined
+- Day 3 04:20 (tick 314): Grim arrived at cabin undefined
+- Day 3 04:30 (tick 315): Bosse wait undefined
+- Day 3 04:30 (tick 315): Mira arrived at town undefined
+- Day 3 04:30 (tick 315): Grim arrived at cabin undefined
+- Day 3 04:40 (tick 316): Viktor wait undefined
+- Day 3 04:40 (tick 316): Grim arrived at cabin undefined
+- Day 3 04:50 (tick 317): Bosse wait undefined
+- Day 3 04:50 (tick 317): Grim arrived at cabin undefined
+- Day 3 05:00 (tick 318): Viktor wait undefined
+- Day 3 05:00 (tick 318): Grim arrived at cabin undefined
+- Day 3 05:00 (tick 318): Sten sleep undefined
+- Day 3 05:10 (tick 319): Bosse wait undefined
+- Day 3 05:10 (tick 319): Grim arrived at cabin undefined
+- Day 3 05:20 (tick 320): Viktor wait undefined
+- Day 3 05:20 (tick 320): Grim arrived at cabin undefined
+- Day 3 05:30 (tick 321): Bosse wait undefined
+- Day 3 05:30 (tick 321): Grim arrived at cabin undefined
+- Day 3 05:40 (tick 322): Viktor wait undefined
+- Day 3 05:40 (tick 322): Grim arrived at cabin undefined
+- Day 3 05:50 (tick 323): Bosse wait undefined
+- Day 3 05:50 (tick 323): Grim arrived at cabin undefined
+- Day 3 06:00 (tick 324): Viktor wait undefined
+- Day 3 06:00 (tick 324): Sten sleep undefined
+- Day 3 06:10 (tick 325): Bosse wait undefined
+- Day 3 06:20 (tick 326): Viktor fish undefined
+- Day 3 06:30 (tick 327): Bosse wait undefined
+- Day 3 06:30 (tick 327): Sten mine stone undefined
+- Day 3 06:40 (tick 328): Viktor fish undefined
+- Day 3 06:50 (tick 329): Bosse wait undefined
+- Day 3 06:50 (tick 329): Mira arrived at mountain undefined
+- Day 3 07:00 (tick 330): Viktor fish undefined
+- Day 3 07:00 (tick 330): Mira eat undefined
+- Day 3 07:00 (tick 330): Sten mine stone undefined
+- Day 3 07:10 (tick 331): Bosse wait undefined
+- Day 3 07:10 (tick 331): Viktor eat undefined
+- Day 3 07:20 (tick 332): Mira wait undefined
+- Day 3 07:30 (tick 333): Bosse wait undefined
+- Day 3 07:30 (tick 333): Viktor fish undefined
+- Day 3 07:30 (tick 333): Sten mine stone undefined
+- Day 3 07:40 (tick 334): Mira wait undefined
+- Day 3 07:50 (tick 335): Bosse wait undefined
+- Day 3 07:50 (tick 335): Viktor fish undefined
+- Day 3 07:50 (tick 335): Grim arrived at town undefined
+- Day 3 08:00 (tick 336): The scout moved on with 1 food because I ignored the offer. I should have made up my mind. {"threadId":"dilemma-192","choiceId":"ignore","playerChoice":"ignore","text":"Ignored until expiry","what":"The player did not answer"}
+- Day 3 08:00 (tick 336): A hungry stranger asks for food and offers to help. {"what":"The a stranger at the gate situation arose"}
+- Day 3 08:00 (tick 336): Mira wait undefined
+- Day 3 08:00 (tick 336): Grim arrived at town undefined
+- Day 3 08:00 (tick 336): Sten mine stone undefined
+- Day 3 08:00 (tick 336): Bosse stubborn: finishes the current task first {"day":3,"what":"stubborn: finishes the current task first"}
+- Day 3 08:00 (tick 336): Bosse stubborn: finishes the current task first {"day":3,"what":"stubborn: finishes the current task first"}
+- Day 3 08:10 (tick 337): Bosse wait undefined
+- Day 3 08:10 (tick 337): Viktor fish undefined
+- Day 3 08:10 (tick 337): Grim arrived at town undefined
+- Day 3 08:20 (tick 338): Grim arrived at town undefined
+- Day 3 08:30 (tick 339): Viktor fish undefined
+- Day 3 08:30 (tick 339): Grim arrived at town undefined
+- Day 3 08:30 (tick 339): Sten mine stone undefined
+- Day 3 08:40 (tick 340): Grim arrived at town undefined
+- Day 3 08:50 (tick 341): Viktor fish undefined
+- Day 3 08:50 (tick 341): Grim arrived at town undefined
+- Day 3 09:00 (tick 342): Grim arrived at town undefined
+- Day 3 09:00 (tick 342): Sten mine stone undefined
+- Day 3 09:10 (tick 343): Viktor fish undefined
+- Day 3 09:10 (tick 343): Grim arrived at town undefined
+- Day 3 09:20 (tick 344): Grim arrived at town undefined
+- Day 3 09:30 (tick 345): Bosse arrived at Viktor undefined
+- Day 3 09:30 (tick 345): Viktor fish undefined
+- Day 3 09:30 (tick 345): Grim arrived at town undefined
+- Day 3 09:30 (tick 345): Sten mine stone undefined
+- Day 3 09:40 (tick 346): Bosse talk to undefined
+- Day 3 09:40 (tick 346): Grim arrived at town undefined
+- Day 3 09:50 (tick 347): Viktor fish undefined
+- Day 3 09:50 (tick 347): Grim arrived at town undefined
+- Day 3 10:00 (tick 348): Bosse told Viktor about Mira found 3 food at the crate because they met {"day":3,"what":"the earlier encounter or available opportunity"}
+- Day 3 10:00 (tick 348): Bosse fish undefined
+- Day 3 10:00 (tick 348): Grim arrived at town undefined
+- Day 3 10:00 (tick 348): Sten mine stone undefined
+- Day 3 10:10 (tick 349): Viktor fish undefined
+- Day 3 10:10 (tick 349): Grim arrived at town undefined
+- Day 3 10:20 (tick 350): Bosse fish undefined
+- Day 3 10:20 (tick 350): Mira arrived at town undefined
+- Day 3 10:20 (tick 350): Grim arrived at town undefined
+- Day 3 10:20 (tick 350): The caravan's food target was reached because of your orders. {"day":3,"what":"gathering and trade orders"}
+- Day 3 10:30 (tick 351): Bosse eat undefined
+- Day 3 10:30 (tick 351): Viktor fish undefined
+- Day 3 10:30 (tick 351): Grim arrived at town undefined
+- Day 3 10:30 (tick 351): Sten mine stone undefined
+- Day 3 10:40 (tick 352): Grim arrived at town undefined
+- Day 3 10:50 (tick 353): Bosse wait undefined
+- Day 3 10:50 (tick 353): Viktor fish undefined
+- Day 3 10:50 (tick 353): Mira scavenge undefined
+- Day 3 10:50 (tick 353): Grim arrived at town undefined
+- Day 3 11:00 (tick 354): Grim arrived at town undefined
+- Day 3 11:00 (tick 354): Sten mine stone undefined
+- Day 3 11:10 (tick 355): Bosse wait undefined
+- Day 3 11:10 (tick 355): Viktor fish undefined
+- Day 3 11:10 (tick 355): Grim arrived at town undefined
+- Day 3 11:20 (tick 356): Mira scavenge undefined
+- Day 3 11:20 (tick 356): Grim arrived at town undefined
+- Day 3 11:30 (tick 357): Bosse wait undefined
+- Day 3 11:30 (tick 357): Viktor fish undefined
+- Day 3 11:30 (tick 357): Grim arrived at town undefined
+- Day 3 11:30 (tick 357): Sten mine stone undefined
+- Day 3 11:40 (tick 358): Grim arrived at town undefined
+- Day 3 11:50 (tick 359): Bosse wait undefined
+- Day 3 11:50 (tick 359): Viktor fish undefined
+- Day 3 11:50 (tick 359): Mira scavenge undefined
+- Day 3 11:50 (tick 359): Grim arrived at town undefined
+- Day 3 12:00 (tick 360): Grim arrived at town undefined
+- Day 3 12:00 (tick 360): Sten mine stone undefined
+- Day 3 12:10 (tick 361): Bosse wait undefined
+- Day 3 12:10 (tick 361): Viktor fish undefined
+- Day 3 12:10 (tick 361): Grim arrived at town undefined
+- Day 3 12:20 (tick 362): Mira scavenge undefined
+- Day 3 12:20 (tick 362): Grim arrived at town undefined
+- Day 3 12:30 (tick 363): Bosse wait undefined
+- Day 3 12:30 (tick 363): Viktor fish undefined
+- Day 3 12:30 (tick 363): Grim arrived at town undefined
+- Day 3 12:30 (tick 363): Sten mine stone undefined
+- Day 3 12:40 (tick 364): Grim arrived at town undefined
+- Day 3 12:50 (tick 365): Bosse wait undefined
+- Day 3 12:50 (tick 365): Viktor fish undefined
+- Day 3 12:50 (tick 365): Mira scavenge undefined
+- Day 3 12:50 (tick 365): Grim arrived at town undefined
+- Day 3 13:00 (tick 366): Grim arrived at town undefined
+- Day 3 13:00 (tick 366): Sten mine stone undefined
+- Day 3 13:10 (tick 367): Bosse wait undefined
+- Day 3 13:10 (tick 367): Viktor fish undefined
+- Day 3 13:10 (tick 367): Grim arrived at town undefined
+- Day 3 13:20 (tick 368): Mira scavenge undefined
+- Day 3 13:20 (tick 368): Grim arrived at town undefined
+- Day 3 13:30 (tick 369): Bosse wait undefined
+- Day 3 13:30 (tick 369): Viktor fish undefined
+- Day 3 13:30 (tick 369): Grim arrived at town undefined
+- Day 3 13:30 (tick 369): Sten mine stone undefined
+- Day 3 13:40 (tick 370): Grim arrived at town undefined
+- Day 3 13:50 (tick 371): Bosse wait undefined
+- Day 3 13:50 (tick 371): Viktor fish undefined
+- Day 3 13:50 (tick 371): Mira scavenge undefined
+- Day 3 13:50 (tick 371): Grim arrived at town undefined
+- Day 3 14:00 (tick 372): Grim arrived at town undefined
+- Day 3 14:00 (tick 372): Sten mine stone undefined
+- Day 3 14:10 (tick 373): Bosse wait undefined
+- Day 3 14:10 (tick 373): Viktor fish undefined
+- Day 3 14:10 (tick 373): Grim arrived at town undefined
+- Day 3 14:20 (tick 374): Mira scavenge undefined
+- Day 3 14:20 (tick 374): Grim arrived at town undefined
+- Day 3 14:30 (tick 375): Bosse wait undefined
+- Day 3 14:30 (tick 375): Viktor fish undefined
+- Day 3 14:30 (tick 375): Grim arrived at town undefined
+- Day 3 14:30 (tick 375): Sten mine stone undefined
+- Day 3 14:40 (tick 376): Grim arrived at town undefined
+- Day 3 14:50 (tick 377): Bosse wait undefined
+- Day 3 14:50 (tick 377): Viktor fish undefined
+- Day 3 14:50 (tick 377): Mira scavenge undefined
+- Day 3 14:50 (tick 377): Grim arrived at town undefined
+- Day 3 15:00 (tick 378): Grim arrived at town undefined
+- Day 3 15:00 (tick 378): Sten mine stone undefined
+- Day 3 15:10 (tick 379): Bosse wait undefined
+- Day 3 15:10 (tick 379): Viktor fish undefined
+- Day 3 15:10 (tick 379): Grim arrived at town undefined
+- Day 3 15:20 (tick 380): Mira scavenge undefined
+- Day 3 15:20 (tick 380): Grim arrived at town undefined
+- Day 3 15:30 (tick 381): Bosse wait undefined
+- Day 3 15:30 (tick 381): Viktor fish undefined
+- Day 3 15:30 (tick 381): Grim arrived at town undefined
+- Day 3 15:30 (tick 381): Sten mine stone undefined
+- Day 3 15:40 (tick 382): Grim arrived at town undefined
+- Day 3 15:50 (tick 383): Bosse wait undefined
+- Day 3 15:50 (tick 383): Viktor fish undefined
+- Day 3 15:50 (tick 383): Mira scavenge undefined
+- Day 3 15:50 (tick 383): Grim arrived at town undefined
+- Day 3 16:00 (tick 384): Grim arrived at town undefined
+- Day 3 16:00 (tick 384): Sten mine stone undefined
+- Day 3 16:10 (tick 385): Bosse wait undefined
+- Day 3 16:10 (tick 385): Viktor fish undefined
+- Day 3 16:10 (tick 385): Grim arrived at town undefined
+- Day 3 16:20 (tick 386): Grim arrived at town undefined
+- Day 3 16:30 (tick 387): Bosse wait undefined
+- Day 3 16:30 (tick 387): Viktor fish undefined
+- Day 3 16:30 (tick 387): Grim arrived at town undefined
+- Day 3 16:30 (tick 387): Sten mine stone undefined
+- Day 3 16:40 (tick 388): Grim arrived at town undefined
+- Day 3 16:50 (tick 389): Bosse wait undefined
+- Day 3 16:50 (tick 389): Viktor fish undefined
+- Day 3 16:50 (tick 389): Grim arrived at town undefined
+- Day 3 17:00 (tick 390): Grim arrived at town undefined
+- Day 3 17:00 (tick 390): Sten mine stone undefined
+- Day 3 17:10 (tick 391): Bosse wait undefined
+- Day 3 17:10 (tick 391): Viktor fish undefined
+- Day 3 17:10 (tick 391): Grim arrived at town undefined
+- Day 3 17:20 (tick 392): Grim arrived at town undefined
+- Day 3 17:30 (tick 393): Bosse wait undefined
+- Day 3 17:30 (tick 393): Viktor fish undefined
+- Day 3 17:30 (tick 393): Grim arrived at town undefined
+- Day 3 17:30 (tick 393): Sten mine stone undefined
+- Day 3 17:40 (tick 394): Grim arrived at town undefined
+- Day 3 17:50 (tick 395): Bosse wait undefined
+- Day 3 17:50 (tick 395): Viktor fish undefined
+- Day 3 17:50 (tick 395): Grim arrived at town undefined
+- Day 3 18:00 (tick 396): Grim arrived at town undefined
+- Day 3 18:00 (tick 396): Sten mine stone undefined
+- Day 3 18:10 (tick 397): Bosse wait undefined
+- Day 3 18:10 (tick 397): Viktor fish undefined
+- Day 3 18:10 (tick 397): Mira arrived at mountain undefined
+- Day 3 18:10 (tick 397): Grim arrived at town undefined
+- Day 3 18:20 (tick 398): Grim arrived at town undefined
+- Day 3 18:30 (tick 399): Bosse wait undefined
+- Day 3 18:30 (tick 399): Viktor fish undefined
+- Day 3 18:30 (tick 399): Grim arrived at town undefined
+- Day 3 18:30 (tick 399): Sten mine stone undefined
+- Day 3 18:40 (tick 400): Grim arrived at town undefined
+- Day 3 18:50 (tick 401): Bosse wait undefined
+- Day 3 18:50 (tick 401): Viktor fish undefined
+- Day 3 18:50 (tick 401): Grim arrived at town undefined
+- Day 3 19:00 (tick 402): Grim arrived at town undefined
+- Day 3 19:00 (tick 402): Sten mine stone undefined
+- Day 3 19:10 (tick 403): Bosse wait undefined
+- Day 3 19:10 (tick 403): Viktor fish undefined
+- Day 3 19:10 (tick 403): Grim arrived at town undefined
+- Day 3 19:20 (tick 404): Grim arrived at town undefined
+- Day 3 19:30 (tick 405): Bosse wait undefined
+- Day 3 19:30 (tick 405): Viktor fish undefined
+- Day 3 19:30 (tick 405): Grim arrived at town undefined
+- Day 3 19:30 (tick 405): Sten mine stone undefined
+- Day 3 19:40 (tick 406): Grim arrived at town undefined
+- Day 3 19:50 (tick 407): Bosse wait undefined
+- Day 3 19:50 (tick 407): Viktor fish undefined
+- Day 3 19:50 (tick 407): Grim arrived at town undefined
+- Day 3 20:00 (tick 408): Sten mine stone undefined
+- Day 3 20:10 (tick 409): Bosse wait undefined
+- Day 3 20:10 (tick 409): Viktor wait undefined
+- Day 3 20:30 (tick 411): Bosse wait undefined
+- Day 3 20:30 (tick 411): Viktor wait undefined
+- Day 3 20:50 (tick 413): Bosse wait undefined
+- Day 3 20:50 (tick 413): Viktor wait undefined
+- Day 3 21:00 (tick 414): Sten sleep undefined
+- Day 3 21:10 (tick 415): Bosse wait undefined
+- Day 3 21:10 (tick 415): Viktor wait undefined
+- Day 3 21:20 (tick 416): Mira arrived at cabin undefined
+- Day 3 21:30 (tick 417): Bosse wait undefined
+- Day 3 21:30 (tick 417): Viktor wait undefined
+- Day 3 21:30 (tick 417): Mira arrived at cabin undefined
+- Day 3 21:40 (tick 418): Mira arrived at cabin undefined
+- Day 3 21:50 (tick 419): Bosse wait undefined
+- Day 3 21:50 (tick 419): Viktor wait undefined
+- Day 3 21:50 (tick 419): Mira arrived at cabin undefined
+- Day 3 21:50 (tick 419): Grim arrived at cabin undefined
+- Day 3 22:00 (tick 420): Mira arrived at cabin undefined
+- Day 3 22:00 (tick 420): Grim eat undefined
+- Day 3 22:00 (tick 420): Sten sleep undefined
+- Day 3 22:10 (tick 421): Bosse wait undefined
+- Day 3 22:10 (tick 421): Viktor wait undefined
+- Day 3 22:10 (tick 421): Mira arrived at cabin undefined
+- Day 3 22:10 (tick 421): Grim arrived at cabin undefined
+- Day 3 22:20 (tick 422): Mira arrived at cabin undefined
+- Day 3 22:20 (tick 422): Grim arrived at cabin undefined
+- Day 3 22:30 (tick 423): Bosse wait undefined
+- Day 3 22:30 (tick 423): Viktor wait undefined
+- Day 3 22:30 (tick 423): Mira arrived at cabin undefined
+- Day 3 22:30 (tick 423): Grim arrived at cabin undefined
+- Day 3 22:40 (tick 424): Mira arrived at cabin undefined
+- Day 3 22:40 (tick 424): Grim arrived at cabin undefined
+- Day 3 22:50 (tick 425): Bosse wait undefined
+- Day 3 22:50 (tick 425): Viktor wait undefined
+- Day 3 22:50 (tick 425): Mira arrived at cabin undefined
+- Day 3 22:50 (tick 425): Grim arrived at cabin undefined
+- Day 3 23:00 (tick 426): Mira stole 1 food because the cabin had food and was unguarded. {"day":1,"what":"Mira found 3 food at the crate"}
+- Day 3 23:00 (tick 426): Mira arrived at cabin undefined
+- Day 3 23:00 (tick 426): Grim arrived at cabin undefined
+- Day 3 23:00 (tick 426): Sten sleep undefined
+- Day 3 23:10 (tick 427): Bosse wait undefined
+- Day 3 23:10 (tick 427): Viktor wait undefined
+- Day 3 23:10 (tick 427): Mira arrived at cabin undefined
+- Day 3 23:10 (tick 427): Grim arrived at cabin undefined
+- Day 3 23:20 (tick 428): Mira arrived at cabin undefined
+- Day 3 23:20 (tick 428): Grim arrived at cabin undefined
+- Day 3 23:30 (tick 429): Bosse wait undefined
+- Day 3 23:30 (tick 429): Viktor wait undefined
+- Day 3 23:30 (tick 429): Mira arrived at cabin undefined
+- Day 3 23:30 (tick 429): Grim arrived at cabin undefined
+- Day 3 23:40 (tick 430): Mira arrived at cabin undefined
+- Day 3 23:40 (tick 430): Grim arrived at cabin undefined
+- Day 3 23:50 (tick 431): Bosse wait undefined
+- Day 3 23:50 (tick 431): Viktor wait undefined
+- Day 3 23:50 (tick 431): Mira arrived at cabin undefined
+- Day 3 23:50 (tick 431): Grim arrived at cabin undefined
+- Day 4 00:00 (tick 432): Mira arrived at cabin undefined
+- Day 4 00:00 (tick 432): Grim arrived at cabin undefined
+- Day 4 00:00 (tick 432): Sten sleep undefined
+- Day 4 00:10 (tick 433): Bosse wait undefined
+- Day 4 00:10 (tick 433): Viktor wait undefined
+- Day 4 00:10 (tick 433): Mira arrived at cabin undefined
+- Day 4 00:10 (tick 433): Grim arrived at cabin undefined
+- Day 4 00:20 (tick 434): Mira arrived at cabin undefined
+- Day 4 00:20 (tick 434): Grim arrived at cabin undefined
+- Day 4 00:30 (tick 435): Bosse wait undefined
+- Day 4 00:30 (tick 435): Viktor wait undefined
+- Day 4 00:30 (tick 435): Mira arrived at cabin undefined
+- Day 4 00:30 (tick 435): Grim arrived at cabin undefined
+- Day 4 00:40 (tick 436): Mira arrived at cabin undefined
+- Day 4 00:40 (tick 436): Grim arrived at cabin undefined
+- Day 4 00:50 (tick 437): Bosse wait undefined
+- Day 4 00:50 (tick 437): Viktor wait undefined
+- Day 4 00:50 (tick 437): Mira arrived at cabin undefined
+- Day 4 00:50 (tick 437): Grim arrived at cabin undefined
+- Day 4 01:00 (tick 438): Mira arrived at cabin undefined
+- Day 4 01:00 (tick 438): Grim arrived at cabin undefined
+- Day 4 01:00 (tick 438): Sten sleep undefined
+- Day 4 01:10 (tick 439): Bosse wait undefined
+- Day 4 01:10 (tick 439): Viktor wait undefined
+- Day 4 01:10 (tick 439): Mira arrived at cabin undefined
+- Day 4 01:10 (tick 439): Grim arrived at cabin undefined
+- Day 4 01:20 (tick 440): Mira arrived at cabin undefined
+- Day 4 01:20 (tick 440): Grim arrived at cabin undefined
+- Day 4 01:30 (tick 441): Bosse wait undefined
+- Day 4 01:30 (tick 441): Viktor wait undefined
+- Day 4 01:30 (tick 441): Mira arrived at cabin undefined
+- Day 4 01:30 (tick 441): Grim arrived at cabin undefined
+- Day 4 01:40 (tick 442): Mira arrived at cabin undefined
+- Day 4 01:40 (tick 442): Grim arrived at cabin undefined
+- Day 4 01:50 (tick 443): Bosse wait undefined
+- Day 4 01:50 (tick 443): Viktor wait undefined
+- Day 4 01:50 (tick 443): Mira arrived at cabin undefined
+- Day 4 01:50 (tick 443): Grim arrived at cabin undefined
+- Day 4 02:00 (tick 444): Mira arrived at cabin undefined
+- Day 4 02:00 (tick 444): Grim arrived at cabin undefined
+- Day 4 02:00 (tick 444): Sten sleep undefined
+- Day 4 02:10 (tick 445): Bosse wait undefined
+- Day 4 02:10 (tick 445): Viktor wait undefined
+- Day 4 02:10 (tick 445): Mira arrived at cabin undefined
+- Day 4 02:10 (tick 445): Grim arrived at cabin undefined
+- Day 4 02:20 (tick 446): Mira arrived at cabin undefined
+- Day 4 02:20 (tick 446): Grim arrived at cabin undefined
+- Day 4 02:30 (tick 447): Bosse wait undefined
+- Day 4 02:30 (tick 447): Viktor wait undefined
+- Day 4 02:30 (tick 447): Grim arrived at cabin undefined
+- Day 4 02:40 (tick 448): Grim arrived at cabin undefined
+- Day 4 02:50 (tick 449): Bosse wait undefined
+- Day 4 02:50 (tick 449): Viktor wait undefined
+- Day 4 02:50 (tick 449): Grim arrived at cabin undefined
+- Day 4 03:00 (tick 450): Grim arrived at cabin undefined
+- Day 4 03:00 (tick 450): Sten sleep undefined
+- Day 4 03:10 (tick 451): Bosse wait undefined
+- Day 4 03:10 (tick 451): Viktor wait undefined
+- Day 4 03:10 (tick 451): Grim arrived at cabin undefined
+- Day 4 03:20 (tick 452): Grim arrived at cabin undefined
+- Day 4 03:30 (tick 453): Bosse wait undefined
+- Day 4 03:30 (tick 453): Viktor wait undefined
+- Day 4 03:30 (tick 453): Grim arrived at cabin undefined
+- Day 4 03:40 (tick 454): Grim arrived at cabin undefined
+- Day 4 03:50 (tick 455): Bosse wait undefined
+- Day 4 03:50 (tick 455): Viktor wait undefined
+- Day 4 03:50 (tick 455): Grim arrived at cabin undefined
+- Day 4 04:00 (tick 456): Grim arrived at cabin undefined
+- Day 4 04:00 (tick 456): Sten sleep undefined
+- Day 4 04:10 (tick 457): Bosse wait undefined
+- Day 4 04:10 (tick 457): Viktor wait undefined
+- Day 4 04:10 (tick 457): Grim arrived at cabin undefined
+- Day 4 04:20 (tick 458): Mira arrived at town undefined
+- Day 4 04:20 (tick 458): Grim arrived at cabin undefined
+- Day 4 04:30 (tick 459): Bosse wait undefined
+- Day 4 04:30 (tick 459): Viktor wait undefined
+- Day 4 04:30 (tick 459): Grim arrived at cabin undefined
+- Day 4 04:40 (tick 460): Grim arrived at cabin undefined
+- Day 4 04:50 (tick 461): Bosse wait undefined
+- Day 4 04:50 (tick 461): Viktor wait undefined
+- Day 4 04:50 (tick 461): Grim arrived at cabin undefined
+- Day 4 05:00 (tick 462): Grim arrived at cabin undefined
+- Day 4 05:00 (tick 462): Sten sleep undefined
+- Day 4 05:10 (tick 463): Bosse wait undefined
+- Day 4 05:10 (tick 463): Viktor wait undefined
+- Day 4 05:10 (tick 463): Grim arrived at cabin undefined
+- Day 4 05:20 (tick 464): Grim arrived at cabin undefined
+- Day 4 05:30 (tick 465): Bosse wait undefined
+- Day 4 05:30 (tick 465): Viktor wait undefined
+- Day 4 05:30 (tick 465): Grim arrived at cabin undefined
+- Day 4 05:40 (tick 466): Grim arrived at cabin undefined
+- Day 4 05:50 (tick 467): Bosse wait undefined
+- Day 4 05:50 (tick 467): Viktor wait undefined
+- Day 4 05:50 (tick 467): Grim arrived at cabin undefined
+- Day 4 06:00 (tick 468): Sten sleep undefined
+- Day 4 06:10 (tick 469): Bosse wait undefined
+- Day 4 06:10 (tick 469): Viktor fish undefined
+- Day 4 06:30 (tick 471): Bosse wait undefined
+- Day 4 06:30 (tick 471): Viktor fish undefined
+- Day 4 06:30 (tick 471): Sten mine stone undefined
+- Day 4 06:40 (tick 472): Mira arrived at mountain undefined
+- Day 4 06:50 (tick 473): Bosse wait undefined
+- Day 4 06:50 (tick 473): Viktor fish undefined
+- Day 4 07:00 (tick 474): Mira wait undefined
+- Day 4 07:00 (tick 474): Sten mine stone undefined
+- Day 4 07:10 (tick 475): Bosse wait undefined
+- Day 4 07:10 (tick 475): Viktor fish undefined
+- Day 4 07:20 (tick 476): Mira wait undefined
+- Day 4 07:30 (tick 477): Bosse wait undefined
+- Day 4 07:30 (tick 477): Viktor fish undefined
+- Day 4 07:30 (tick 477): Sten mine stone undefined
+- Day 4 07:40 (tick 478): Mira wait undefined
+- Day 4 07:50 (tick 479): Bosse wait undefined
+- Day 4 07:50 (tick 479): Viktor fish undefined
+- Day 4 07:50 (tick 479): Grim arrived at town undefined
+- Day 4 08:00 (tick 480): The stranger told Grim about the cabin because I ignored them; raid risk rose. I should have made up my mind. {"threadId":"dilemma-336","choiceId":"ignore","playerChoice":"ignore","text":"Ignored until expiry","what":"The player did not answer"}
+- Day 4 08:00 (tick 480): Mira offers a map to a hidden stash for wood. {"what":"The mira’s map situation arose"}
+- Day 4 08:00 (tick 480): Mira wait undefined
+- Day 4 08:00 (tick 480): Grim arrived at town undefined
+- Day 4 08:00 (tick 480): Sten mine stone undefined
+- Day 4 08:00 (tick 480): The caravan took a share and I went hungry because we had only 9 food and 4 goods. {"what":"9 food and 4 goods on arrival"}
+- Day 4 08:00 (tick 480): The first frost arrived because winter is approaching; cold nights drain more energy. {"what":"winter is approaching"}
+- Day 4 08:10 (tick 481): Bosse wait undefined
+- Day 4 08:10 (tick 481): Viktor fish undefined
+- Day 4 08:10 (tick 481): Grim arrived at town undefined
+- Day 4 08:20 (tick 482): Grim arrived at town undefined
+- Day 4 08:30 (tick 483): Viktor fish undefined
+- Day 4 08:30 (tick 483): Grim arrived at town undefined
+- Day 4 08:30 (tick 483): Sten mine stone undefined
+- Day 4 08:40 (tick 484): Grim arrived at town undefined
+- Day 4 08:50 (tick 485): Viktor fish undefined
+- Day 4 08:50 (tick 485): Grim arrived at town undefined
+- Day 4 09:00 (tick 486): Grim arrived at town undefined
+- Day 4 09:00 (tick 486): Sten mine stone undefined
+- Day 4 09:10 (tick 487): Viktor fish undefined
+- Day 4 09:10 (tick 487): Grim arrived at town undefined
+- Day 4 09:20 (tick 488): Grim arrived at town undefined
+- Day 4 09:30 (tick 489): Viktor fish undefined
+- Day 4 09:30 (tick 489): Grim arrived at town undefined
+- Day 4 09:30 (tick 489): Sten mine stone undefined
+- Day 4 09:40 (tick 490): Viktor told Grim that Bosse’s cabin is full of food undefined
+- Day 4 09:40 (tick 490): Grim arrived at town undefined
+- Day 4 09:50 (tick 491): Viktor fish undefined
+- Day 4 09:50 (tick 491): Grim arrived at town undefined
+- Day 4 10:00 (tick 492): Grim arrived at town undefined
+- Day 4 10:00 (tick 492): Sten mine stone undefined
+- Day 4 10:10 (tick 493): Bosse arrived at cabin undefined
+- Day 4 10:10 (tick 493): Viktor fish undefined
+- Day 4 10:10 (tick 493): Grim arrived at town undefined
+- Day 4 10:20 (tick 494): Bosse store items undefined
+- Day 4 10:20 (tick 494): Mira arrived at town undefined
+- Day 4 10:20 (tick 494): Grim arrived at town undefined
+- Day 4 10:30 (tick 495): Viktor fish undefined
+- Day 4 10:30 (tick 495): Grim arrived at town undefined
+- Day 4 10:30 (tick 495): Sten mine stone undefined
+- Day 4 10:40 (tick 496): Grim arrived at town undefined
+- Day 4 10:50 (tick 497): Viktor fish undefined
+- Day 4 10:50 (tick 497): Mira scavenge undefined
+- Day 4 10:50 (tick 497): Grim arrived at town undefined
+- Day 4 11:00 (tick 498): Grim arrived at town undefined
+- Day 4 11:00 (tick 498): Sten mine stone undefined
+- Day 4 11:10 (tick 499): Bosse arrived at forest undefined
+- Day 4 11:10 (tick 499): Viktor fish undefined
+- Day 4 11:10 (tick 499): Grim arrived at town undefined
+- Day 4 11:20 (tick 500): Mira scavenge undefined
+- Day 4 11:20 (tick 500): Grim arrived at town undefined
+- Day 4 11:30 (tick 501): Bosse chop wood undefined
+- Day 4 11:30 (tick 501): Viktor fish undefined
+- Day 4 11:30 (tick 501): Grim arrived at town undefined
+- Day 4 11:30 (tick 501): Sten mine stone undefined
+- Day 4 11:40 (tick 502): Grim arrived at town undefined
+- Day 4 11:50 (tick 503): Bosse wait undefined
+- Day 4 11:50 (tick 503): Viktor fish undefined
+- Day 4 11:50 (tick 503): Mira scavenge undefined
+- Day 4 11:50 (tick 503): Grim arrived at town undefined
+- Day 4 12:00 (tick 504): Grim arrived at town undefined
+- Day 4 12:00 (tick 504): Sten mine stone undefined
+- Day 4 12:10 (tick 505): Bosse wait undefined
+- Day 4 12:10 (tick 505): Viktor fish undefined
+- Day 4 12:10 (tick 505): Grim arrived at town undefined
+- Day 4 12:20 (tick 506): Mira scavenge undefined
+- Day 4 12:20 (tick 506): Grim arrived at town undefined
+- Day 4 12:30 (tick 507): Bosse wait undefined
+- Day 4 12:30 (tick 507): Viktor fish undefined
+- Day 4 12:30 (tick 507): Grim arrived at town undefined
+- Day 4 12:30 (tick 507): Sten mine stone undefined
+- Day 4 12:40 (tick 508): Grim arrived at town undefined
+- Day 4 12:50 (tick 509): Bosse wait undefined
+- Day 4 12:50 (tick 509): Viktor fish undefined
+- Day 4 12:50 (tick 509): Mira scavenge undefined
+- Day 4 12:50 (tick 509): Grim arrived at town undefined
+- Day 4 13:00 (tick 510): Grim arrived at town undefined
+- Day 4 13:00 (tick 510): Sten mine stone undefined
+- Day 4 13:10 (tick 511): Bosse wait undefined
+- Day 4 13:10 (tick 511): Viktor fish undefined
+- Day 4 13:10 (tick 511): Grim arrived at town undefined
+- Day 4 13:20 (tick 512): Mira scavenge undefined
+- Day 4 13:20 (tick 512): Grim arrived at town undefined
+- Day 4 13:30 (tick 513): Bosse wait undefined
+- Day 4 13:30 (tick 513): Viktor fish undefined
+- Day 4 13:30 (tick 513): Grim arrived at town undefined
+- Day 4 13:30 (tick 513): Sten mine stone undefined
+- Day 4 13:40 (tick 514): Grim arrived at town undefined
+- Day 4 13:50 (tick 515): Bosse wait undefined
+- Day 4 13:50 (tick 515): Viktor fish undefined
+- Day 4 13:50 (tick 515): Mira scavenge undefined
+- Day 4 13:50 (tick 515): Grim arrived at town undefined
+- Day 4 14:00 (tick 516): Grim arrived at town undefined
+- Day 4 14:00 (tick 516): Sten mine stone undefined
+- Day 4 14:10 (tick 517): Bosse wait undefined
+- Day 4 14:10 (tick 517): Viktor fish undefined
+- Day 4 14:10 (tick 517): Grim arrived at town undefined
+- Day 4 14:20 (tick 518): Mira scavenge undefined
+- Day 4 14:20 (tick 518): Grim arrived at town undefined
+- Day 4 14:30 (tick 519): Bosse wait undefined
+- Day 4 14:30 (tick 519): Viktor fish undefined
+- Day 4 14:30 (tick 519): Grim arrived at town undefined
+- Day 4 14:30 (tick 519): Sten mine stone undefined
+- Day 4 14:40 (tick 520): Grim arrived at town undefined
+- Day 4 14:50 (tick 521): Bosse wait undefined
+- Day 4 14:50 (tick 521): Viktor fish undefined
+- Day 4 14:50 (tick 521): Mira scavenge undefined
+- Day 4 14:50 (tick 521): Grim arrived at town undefined
+- Day 4 15:00 (tick 522): Grim arrived at town undefined
+- Day 4 15:00 (tick 522): Sten mine stone undefined
+- Day 4 15:10 (tick 523): Bosse wait undefined
+- Day 4 15:10 (tick 523): Viktor fish undefined
+- Day 4 15:10 (tick 523): Grim arrived at town undefined
+- Day 4 15:20 (tick 524): Mira scavenge undefined
+- Day 4 15:20 (tick 524): Grim arrived at town undefined
+- Day 4 15:30 (tick 525): Bosse wait undefined
+- Day 4 15:30 (tick 525): Viktor fish undefined
+- Day 4 15:30 (tick 525): Grim arrived at town undefined
+- Day 4 15:30 (tick 525): Sten mine stone undefined
+- Day 4 15:40 (tick 526): Grim arrived at town undefined
+- Day 4 15:50 (tick 527): Bosse wait undefined
+- Day 4 15:50 (tick 527): Viktor fish undefined
+- Day 4 15:50 (tick 527): Mira scavenge undefined
+- Day 4 15:50 (tick 527): Grim arrived at town undefined
+- Day 4 16:00 (tick 528): Grim arrived at town undefined
+- Day 4 16:00 (tick 528): Sten mine stone undefined
+- Day 4 16:10 (tick 529): Bosse wait undefined
+- Day 4 16:10 (tick 529): Viktor fish undefined
+- Day 4 16:10 (tick 529): Grim arrived at town undefined
+- Day 4 16:20 (tick 530): Grim arrived at town undefined
+- Day 4 16:30 (tick 531): Bosse wait undefined
+- Day 4 16:30 (tick 531): Viktor fish undefined
+- Day 4 16:30 (tick 531): Grim arrived at town undefined
+- Day 4 16:30 (tick 531): Sten mine stone undefined
+- Day 4 16:40 (tick 532): Grim arrived at town undefined
+- Day 4 16:50 (tick 533): Bosse wait undefined
+- Day 4 16:50 (tick 533): Viktor fish undefined
+- Day 4 16:50 (tick 533): Grim arrived at town undefined
+- Day 4 17:00 (tick 534): Grim arrived at town undefined
+- Day 4 17:00 (tick 534): Sten mine stone undefined
+- Day 4 17:10 (tick 535): Bosse wait undefined
+- Day 4 17:10 (tick 535): Viktor fish undefined
+- Day 4 17:10 (tick 535): Grim arrived at town undefined
+- Day 4 17:20 (tick 536): Grim arrived at town undefined
+- Day 4 17:30 (tick 537): Bosse wait undefined
+- Day 4 17:30 (tick 537): Viktor fish undefined
+- Day 4 17:30 (tick 537): Grim arrived at town undefined
+- Day 4 17:30 (tick 537): Sten mine stone undefined
+- Day 4 17:40 (tick 538): Grim arrived at town undefined
+- Day 4 17:50 (tick 539): Bosse wait undefined
+- Day 4 17:50 (tick 539): Viktor fish undefined
+- Day 4 17:50 (tick 539): Grim arrived at town undefined
+- Day 4 18:00 (tick 540): Grim arrived at town undefined
+- Day 4 18:00 (tick 540): Sten mine stone undefined
 
-Mål: {"id":"caravan","name":"Karavanen","arrivesTick":480,"arrivesClock":"Dag 4 08:00","foodNeeded":10,"foodHave":10,"goodsNeeded":6,"goodsHave":3,"status":"missed","foodTotal":11,"goodsTotal":3,"foodMilestone":true,"outcome":"partial","reward":"Frön och en skuld","debt":true,"dramatic":{"kind":"caravan","outcome":"partial","title":"Karavanen har kommit","text":"Karavanen gav mig frön men lämnade en skuld eftersom vi bara hade 10 mat och 3 varor.","reward":"Frön och en skuld","because":{"what":"10 mat och 3 varor vid ankomsten"}},"next":{"id":"winter","name":"Vintern kommer","hint":"Kalla nätter tar mer energi. Samla mat och ved och stärk muren.","deadlineTick":1296,"deadlineClock":"Dag 10 00:00","needs":{"food":20,"firewood":15,"wallLevel":2},"have":{"food":11,"firewood":30,"wallLevel":0}}}
+Goal: {"id":"caravan","name":"The caravan","arrivesTick":480,"arrivesClock":"Day 4 08:00","foodNeeded":10,"foodHave":9,"goodsNeeded":6,"goodsHave":4,"status":"missed","foodTotal":9,"goodsTotal":4,"foodMilestone":true,"outcome":"missed","reward":"No reward","dramatic":{"kind":"caravan","outcome":"missed","title":"The caravan has arrived","text":"The caravan took a share and I went hungry because we had only 9 food and 4 goods.","reward":"No reward","because":{"what":"9 food and 4 goods on arrival"}},"next":{"id":"winter","name":"Winter is coming","hint":"Cold nights drain more energy. Gather food and firewood and strengthen the wall.","deadlineTick":1296,"deadlineClock":"Day 10 00:00","needs":{"food":20,"firewood":15,"wallLevel":2},"have":{"food":9,"firewood":30,"wallLevel":0}}}

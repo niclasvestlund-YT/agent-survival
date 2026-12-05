@@ -105,18 +105,14 @@ http
         let p =
           u.pathname === '/' || u.pathname === '/index.html'
             ? 'web/art.html'
-            : u.pathname === '/classic.html'
-              ? 'web/index.html'
-              : u.pathname.startsWith('/vendor/')
-                ? u.pathname.slice(1)
-                : 'web/' + u.pathname.slice(1);
+            : 'web/' + u.pathname.slice(1);
         p = path.resolve(p);
-        if (!p.startsWith(path.resolve('web') + path.sep) && !p.startsWith(path.resolve('vendor') + path.sep))
+        if (!p.startsWith(path.resolve('web') + path.sep))
           return json(res, { error: 'Not found' }, 404);
         let ext = path.extname(p);
         res.writeHead(200, {
           'Content-Type':
-            { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css' }[
+            { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.css': 'text/css', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf' }[
               ext
             ] || 'application/octet-stream',
         });

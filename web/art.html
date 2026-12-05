@@ -1,37 +1,45 @@
-<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Agent Survival</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Agent Survival</title>
 <link rel="stylesheet" href="/render/art.css"></head><body>
-<canvas id="view" aria-label="Världen. Bosse och de andra överlevarna."></canvas>
+<canvas id="view" aria-label="The world. Bosse and the other survivors."></canvas>
 <div id="labels"></div>
 <div id="bubble" hidden><span id="bubbleText"></span></div>
 
 <section id="hero" class="panel">
-  <button id="face" class="face" title="Följ Bosse"><img src="/render/assets/chars/Hunter_face.png" alt=""></button>
+  <button id="face" class="face" title="Follow Bosse"><img src="/render/assets/chars/Hunter_face.png" alt=""></button>
   <div class="who"><div class="name">BOSSE</div><div id="temper" class="temper"></div>
     <div id="hearts" class="hearts"></div>
-    <div class="meter"><img src="/render/assets/icons/Meat.png" alt="" title="Mat"><span class="track"><i id="foodBar"></i></span></div>
-    <div class="meter"><img src="/render/assets/icons/Moon.png" alt="" title="Energi"><span class="track energy"><i id="energyBar"></i></span></div>
+    <div class="meter"><img src="/render/assets/icons/Meat.png" alt="" title="Food"><span class="track"><i id="foodBar"></i></span></div>
+    <div class="meter"><img src="/render/assets/icons/Moon.png" alt="" title="Energy"><span class="track energy"><i id="energyBar"></i></span></div>
   </div>
 </section>
 
-<section id="clock" class="panel slim"><canvas id="sky" width="12" height="12"></canvas><span id="clockText">Dag 1 08:00</span><div id="doing"></div></section>
+<section id="clock" class="panel slim"><canvas id="sky" width="12" height="12"></canvas><span id="clockText">Day 1 08:00</span><div id="doing"></div></section>
 
 <section id="mapPanel" class="panel"><canvas id="mini" width="200" height="140"></canvas>
-  <nav id="jump"><button data-r="cabin">Stugan</button><button data-r="forest">Skogen</button><button data-r="lake">Sjön</button><button data-r="mountain">Toppen</button><button data-r="town">Staden</button></nav></section>
+  <nav id="jump"><button data-r="cabin">Cabin</button><button data-r="forest">Forest</button><button data-r="lake">Lake</button><button data-r="mountain">Mountain</button><button data-r="town">Town</button></nav></section>
 
+<div id="dilemmaBanner" class="panel" hidden></div>
 <section id="quest" class="panel" hidden></section>
 
 <section id="chat" class="panel">
   <div id="log"></div>
-  <form id="say"><input id="words" autocomplete="off" maxlength="1000" placeholder="Säg åt Bosse vad han ska göra..."><button class="btn">Skicka</button></form>
+  <form id="say"><input id="words" autocomplete="off" maxlength="1000" placeholder="Tell Bosse what to do..."><button class="btn">Send</button></form>
 </section>
 
 <section id="store" class="panel">
-  <div class="cap">STUGAN</div>
+  <div class="cap">CABIN</div>
   <div id="slots"></div>
   <div id="upgrades"></div>
-  <button id="reportBtn" class="btn wide">Rapport</button>
+  <button id="reportBtn" class="btn wide">Report</button>
 </section>
 
-<div id="toast" hidden></div>
-<dialog id="away"><div class="paper"><h2>Medan du var borta</h2><div id="reportBody"></div><form method="dialog"><button class="btn" autofocus>Tillbaka till världen</button></form></div></dialog>
+<div id="eventControls" class="panel"><label><input id="autoCamera" type="checkbox" checked> Auto camera</label><button id="showEvent" class="btn" hidden>Show event</button></div>
+<div id="toast" role="status" hidden></div><div id="replayBar" class="panel" hidden><span id="replayCaption"></span> <button id="stopReplay" class="btn">Stop</button></div>
+<dialog id="away" aria-labelledby="awayTitle"><div class="paper"><h2 id="awayTitle">While you were away</h2><div id="reportBody"></div><form method="dialog"><button class="btn" autofocus>Back to the world</button></form></div></dialog>
+<div id="flash" aria-hidden="true"></div>
+<div id="audioCtrl" class="panel slim">
+  <button type="button" id="muteBtn" title="Mute" aria-label="Mute"><i class="spk"></i></button>
+  <input id="vol" type="range" min="0" max="100" value="70" title="Volume" aria-label="Volume">
+</div>
+<div id="audioHint">Click for sound</div>
 <script type="module" src="/render/main.js"></script></body></html>

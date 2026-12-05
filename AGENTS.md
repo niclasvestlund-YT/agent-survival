@@ -13,8 +13,11 @@ src/llm.js        order parsing (LLM or keyword fallback), report prose + valida
 src/server.js     HTTP server: static files, JSON API, MCP over streamable HTTP (/mcp); wrapped by auth
 src/auth.js       optional password / bearer-token guard for EVERY route
 src/mcp-stdio.js  stdio MCP server that proxies the HTTP API
-web/art.html + web/render/*   default renderer (pixel art, camera, lighting, HUD) -> served at /
-web/index.html + web/game.js  classic renderer -> /classic.html
+web/art.html + web/render/*   the renderer (pixel art, camera, lighting, HUD, audio, juice) -> served at /
+src/path.js       A* pathfinding on the solid-tile grid (web/render/map.js) used by sim movement
+src/dilemmas.js   daily dilemma library
+src/i18n.js       string table (English is the only shipped language)
+playtest/         5-seed playtest critic, METRICS.md, ROADMAP.md
 web/render/map.js static layout of the world; MUST mirror regions/POIs in src/sim.js (keep in sync)
 scripts/          smoke.js (npm test), playtest*.js (scripted sessions), final-shots.js/art-shots.js (screenshots)
 notes/            design contract (contract.md) and recorded playtest outputs
@@ -27,25 +30,25 @@ Time: 1 tick = 10 in-game minutes, 144 ticks per day. The map is 40x28 tiles; on
 3. **Reports must be factual and traceable.** Every notable event (raid, theft, cheat, favor, ally help, caravan outcome) carries a `because` that points to a player choice or earlier event. No unexplained random raids; a raid needs a stated trigger. LLM prose is accepted only if every name/number is in the supplied facts, otherwise the template line is used.
 4. **LLM spend is capped at $1 total** (`LLM_BUDGET_USD`, never above 1), every call is logged to `data/llm-calls.jsonl`, and `LLM_DISABLED=1` must always give a fully working game (keyword parser + templates). Do not raise the cap or add a second paid provider without an explicit decision.
 5. **Keep `/api/state` backward compatible:** add fields, never rename or remove (the art renderer and MCP clients consume it).
-6. **Auth covers everything** (`guard()` wraps the whole request handler: pages, `/render/`, assets, `/api`, `/mcp`). Do not add routes outside it.
+6. **Auth covers everything** (`guard()` wraps the whole request handler: pages, `/render/`, assets, `/api`, `/mcp`). Do not add routes outside it. Never serve files outside `web/`.
 7. **Secrets never go in git.** No keys, tokens or passwords in code, notes, logs or screenshots. `data/` is untracked except `data/world.sample.json`. No `.github/workflows` without an explicit decision.
 8. **Determinism:** same seed + same orders => same world. Use the seeded RNG in `sim.js`, never `Math.random()` in simulation code.
-9. **UI language is Swedish**; code, comments and docs are English.
+9. **The game ships in English only.** Player-facing text goes through the string tables (`src/i18n.js`, web strings) so other languages can be added later; the order parser still accepts Swedish and English orders.
 
 ## Run and test
 ```sh
 npm install
 npm start                      # http://localhost:8787
-npm test                       # scripts/smoke.js: determinism, caps, rule persistence, caravan outcome, Swedish report text
+npm test                       # scripts/smoke.js: determinism, caps, rule persistence, caravan outcome, English report text
 LLM_DISABLED=1 SEED=3 ANSWER=1 node scripts/playtest2.js   # 3-day scripted session, prints orders, replies, reports, event facts
 SEED=9 ANSWER=0 LLM_DISABLED=1 node scripts/playtest2.js   # same seed family, ignoring open threads
 node scripts/final-shots.js    # needs playwright + chromium; screenshots both renderers into OUT_DIR
 ```
-Before sending a change: `npm test`, one offline playtest for two seeds, and load `/` and `/classic.html` in a browser (or the screenshot script) to check the UI still renders. If you change regions or POIs, update `web/render/map.js` too.
+Before sending a change: `npm test`, one offline playtest for two seeds, and load `/` in a browser (or the screenshot script) to check the UI still renders. If you change regions or POIs, update `web/render/map.js` too.
 
 ## Review checklist
 Use this when reviewing a PR or the whole repo.
-- [ ] Sim changes: still deterministic? Any new randomness uses the seeded RNG? Do new events log a `because` and Swedish `sv` text?
+- [ ] Sim changes: still deterministic? Any new randomness uses the seeded RNG? Do new events log a `because` and English `text`?
 - [ ] Orders: is every new action in the allowed-action enum, zod schema, keyword fallback (Swedish and English) and the LLM prompt? Can the LLM-only path change state? (It must not.)
 - [ ] Report validation: can LLM prose smuggle in a name, number or event that is not in the facts?
 - [ ] Spend: does any new code path call a model without going through the budget check and the call log?

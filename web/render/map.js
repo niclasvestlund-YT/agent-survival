@@ -100,7 +100,8 @@ export function buildMap() {
   const R = rng(7);
   const water = grid(),
     dirt = grid(),
-    block = grid(); // block = no trees/props
+    block = grid(), // block = no trees/props
+    solid = grid(); // impassable props (trees, rocks, ruins, cliffs) for pathfinding
   // Lake: organic blob east of Viktor's fishing spot (27,13 stays on the shore).
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -135,7 +136,10 @@ export function buildMap() {
 
   const objs = [],
     decals = [];
-  const occupy = (x0, y0, w, h) => rect(block, x0, y0, x0 + w - 1, y0 + h - 1);
+  const occupy = (x0, y0, w, h, isSolid = true) => {
+    rect(block, x0, y0, x0 + w - 1, y0 + h - 1);
+    if (isSolid) rect(solid, x0, y0, x0 + w - 1, y0 + h - 1);
+  };
   const free = (x0, y0, w, h) => {
     for (let y = y0; y < y0 + h; y++)
       for (let x = x0; x < x0 + w; x++) if (!inb(x, y) || block[y][x]) return false;
@@ -354,7 +358,7 @@ export function buildMap() {
     else if (r < 0.22) k = ['bush', 'bush2', 'bush3', 'fern', 'fern2', 'clover'][Math.floor(R() * 6)];
     if (k) {
       put(S[k], x, y, { flat: true });
-      occupy(x, y, 1, 1);
+      occupy(x, y, 1, 1, false);
     }
   }
   // Pines and rocks on the grassy plateaus (they are blocked for normal placement).
@@ -389,5 +393,5 @@ export function buildMap() {
       else if (h > 0.985) decals.push({ sheet: 'fdetail', c: Math.floor(h * 1000) % 3, r: 2, x, y });
     }
 
-  return { water, dirt, mesas, objs, decals, S };
+  return { water, dirt, solid, mesas, objs, decals, S };
 }

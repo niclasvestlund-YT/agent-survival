@@ -2,19 +2,19 @@
 
 **A survival game you play by giving orders in plain words. You never steer your guy; he lives his own life, and the world keeps going while you are away.**
 
-> **"hugg ved och bygg en mur, men lita inte på killen vid sjön"**
-> *("chop wood and build a wall, but don't trust the guy by the lake")*
+> **"Chop wood and build a wall, but don't trust the guy by the lake."**
+> *(Original Swedish: "hugg ved och bygg en mur, men lita inte på killen vid sjön".)*
 >
 > A perfectly ordinary order that reveals the whole world: who lives by the lake, why you don't trust him, and what the wall is for. Every surprise you read when you come back should be traceable to something *you* chose.
 
-You own one little survivor, **Bosse**, in a small 2D pixel world (forest, lake, mountain, ruined town, your cabin). You tell him what to do in Swedish or English. He interprets the order through his temperament (stubborn, greedy, afraid of Grim), answers in character, and gets on with it. Actions take real in-game time. When you log off, the world keeps ticking: Viktor trades (or cheats), Mira scavenges (or steals), Sten can become an ally, Grim holds a grudge and raids. When you come back you get a short *"Medan du var borta"* ("while you were away") report with a reason for every surprise, a caravan that arrives on day 4 as the shared goal, and one open thread that expires ("Mira offers a deal, answer before dark").
+You own one little survivor, **Bosse**, in a small 2D pixel world (forest, lake, mountain, ruined town, your cabin). You tell him what to do in plain words. He interprets the order through his temperament (stubborn, greedy, afraid of Grim), answers in character, and gets on with it. Actions take real in-game time. When you log off, the world keeps ticking: Viktor trades (or cheats), Mira scavenges (or steals), Sten can become an ally, Grim holds a grudge and raids. Every in-game day brings a dilemma (a stranger at the gate, a storm coming, Grim offers a truce). When you come back you get a short "while you were away" report with a reason for every surprise, a caravan that arrives on day 4 as the shared goal, and one open thread that expires.
 
 | | |
 |---|---|
 | ![day](docs/screenshots/art-1-dag.png) | ![report](docs/screenshots/art-2-rapport.png) |
 | ![caravan](docs/screenshots/art-3-karavan.png) | ![night](docs/screenshots/art-4-natt-rad.png) |
 
-(The UI is in Swedish. `docs/screenshots/classic-1-rapport.png` shows the older "classic" renderer, `docs/screenshots/mobile.png` the mobile layout.)
+(The game is in English. Orders may also be given in Swedish. `docs/screenshots/art-mobile.png` shows the mobile layout.)
 
 ## How it works
 
@@ -30,7 +30,7 @@ Requires Node 24.
 
 ```sh
 npm install
-npm start                 # http://localhost:8787  (art renderer; /classic.html is the old one)
+npm start                 # http://localhost:8787
 npm test                  # fast offline smoke tests
 npm run playtest          # a 3-day scripted session, offline (writes notes/session-playtest-offline.md)
 ```
@@ -63,7 +63,7 @@ If `GAME_PASSWORD` is set, add `--header "Authorization: Bearer <token>"`. Then 
 
 ## Status
 
-A playable prototype, not a finished game. It works: orders, temperament, standing rules, delayed consequences with `because` links, walking raiders, a caravan goal with full/partial/missed outcomes and a winter goal after it, expiring open threads, Swedish UI, smooth pixel renderer, password auth. Not yet: real choice density (many days feel quiet), richer report prose, multiplayer, seasons that end in winter. See `AGENTS.md` for the design rules and a review checklist.
+A playable prototype, not a finished game. It works: orders, temperament, standing rules, delayed consequences with `because` links, walking raiders, a caravan goal with full/partial/missed outcomes and a winter goal after it, expiring open threads, English UI with a string table, A* pathfinding, sound, smooth pixel renderer, password auth. Not yet: real choice density (many days feel quiet), richer report prose, multiplayer, seasons that end in winter. See `AGENTS.md` for the design rules and a review checklist.
 
 ## License
 
