@@ -6,6 +6,8 @@ import { worldGrid, findPath, nearestWalkable } from './path.js';
 import { refreshUsage } from './usage.js';
 import { bosseRoutine } from './routine.js';
 import { laterFor } from './followups.js';
+import { becauseOf, skillBecause } from './cause.js';
+import { seedVillage } from './village.js';
 import { seasonStep, chopYield, fishYield } from './winter.js';
 import { nextRaid, recordRaid, morning as threatMorning } from './threat.js';
 import { fnInit, fnStep, fnResolve, fnFollowup } from './firstnight.js';
@@ -84,6 +86,7 @@ export function createWorld(seed = 42) {
     lastReadTick: 48,
     lastSeen: Date.now(),
   };
+  seedVillage(w);
   createDilemma(w, fnInit(w));
   return ensureState(w);
 }
@@ -449,7 +452,7 @@ function complete(w, a, s) {
         n.debtOutstanding = false;
         log(w, 'Viktor', 'charged debt on trade', n, {
           kind: 'thread',
-          because: { what: 'Viktor’s debt was left unresolved' },
+          because: becauseOf(w, 'Viktor’s debt was left unresolved; you accepted his loan', 'thread'),
           sv: 'Viktor took an extra item because the debt was left unresolved.',
         });
       }
@@ -458,19 +461,19 @@ function complete(w, a, s) {
         n.inventory[s.give]++;
         log(w, 'Viktor', 'demanded a surcharge from Bosse', n, {
           kind: 'consequence',
-          because: { what: 'Bosse has been stealing and Viktor no longer trusts him' },
+          because: becauseOf(w, 'Bosse has been stealing and Viktor no longer trusts him; you taught him to steal or ordered a theft', 'skill'),
           text: 'Viktor demanded a surcharge because Bosse has been stealing and he no longer trusts him.',
         });
       }
       if (i[s.give] > 0 && n.inventory[s.want] > 0) {
         i[s.give]--;
         n.inventory[s.give]++;
-        if (n.name === 'Viktor' && rand(w) < 0.45) {
+        if (n.name === 'Viktor' && rand(w) < (w.prices?.viktorCheat ?? 0.45)) {
           if (a.rules.trust.viktor === 'low') {
             a.rules.trust.viktor = 'low';
             log(w, a.name, 'caught Viktor cheating and now distrusts him', a, {
               kind: 'consequence',
-              because: { day: Math.floor(w.tick / 144) + 1, what: 'Viktor cheated during the trade' },
+              because: becauseOf(w, 'you traded with Viktor', 'event', { day: Math.floor(w.tick / 144) + 1 }),
             });
           } else w.delayed.push({ tick: w.tick + 144, type: 'cheat', who: a.name, origin: w.tick });
         } else {
@@ -596,18 +599,31 @@ function routine(w, a) {
     return { type: 'eat' };
   if (a.energy < 20 || (night(w.tick) && a.energy < 55 && !(a.name === 'Bosse' && planActive(w)))) return { type: 'sleep' };
   if (a.name === 'Bosse') return bosseRoutine(w, a, { near, regions, night, planActive });
-  if (a.name === 'Viktor') return { type: night(w.tick) ? 'wait' : 'fish' };
+  const sch = w.schedules || {};
+  if (a.name === 'Viktor') {
+    const v = sch.Viktor || { day: 'fish', night: 'wait' };
+    return { type: night(w.tick) ? v.night : v.day };
+  }
   if (a.name === 'Mira') {
     let hour = w.tick % 144;
-    if (hour >= 105 || hour < 15) return { type: 'walk_to', region: 'cabin' };
-    let destinations = ['town', 'mountain', 'town'];
-    let dest = destinations[Math.floor(hour / 24) % 3];
+    const m = sch.Mira || { dests: ['town', 'mountain', 'town'], homeFrom: 105, homeUntil: 15 };
+    if (hour >= (m.homeFrom ?? 105) || hour < (m.homeUntil ?? 15)) return { type: 'walk_to', region: 'cabin' };
+    let destinations = m.dests || ['town', 'mountain', 'town'];
+    let dest = destinations[Math.floor(hour / 24) % destinations.length];
     return near(a, regions[dest])
-      ? { type: dest === 'town' ? 'scavenge' : 'wait' }
+      ? { type: dest === 'town' ? 'scavenge' : dest === 'lake' ? 'fish' : dest === 'forest' ? 'chop_wood' : 'wait' }
       : { type: 'walk_to', region: dest };
   }
-  if (a.name === 'Sten') return { type: night(w.tick) ? 'sleep' : 'mine_stone' };
-  return { type: 'walk_to', region: night(w.tick) ? 'cabin' : 'town' };
+  if (a.name === 'Sten') {
+    const st = sch.Sten || { day: 'mine_stone', night: 'sleep' };
+    if (night(w.tick)) return { type: st.night || 'sleep' };
+    const hour = w.tick % 144;
+    if (st.morning && hour < 84) return { type: st.morning };
+    if (st.afternoon && hour >= 84) return { type: st.afternoon };
+    return { type: st.day || 'mine_stone' };
+  }
+  const g = sch.Grim || { day: 'town', night: 'cabin' };
+  return { type: 'walk_to', region: night(w.tick) ? g.night : g.day };
 }
 export function ensureState(w) {
   for (const a of w.actors) {
@@ -691,7 +707,7 @@ function chooseSkill(w, a) {
         sk.fearTick = w.tick;
         log(w, 'Bosse', `skipped skill ${sk.name}`, a, {
           kind: 'trait',
-          because: { what: 'afraid_of_grim: Grim holds a grudge and the skill goes east' },
+          because: { what: `afraid_of_grim: Grim holds a grudge and the skill you taught him, "${sk.name}", goes east`, skillId: sk.id },
           text: `Bosse skipped "${sk.name}" because he is afraid of Grim while the grudge lasts.`,
         });
       }
@@ -702,12 +718,12 @@ function chooseSkill(w, a) {
       sk.lastTick = w.tick - sk.cooldown + 3;
       log(w, 'Bosse', `grumbled about new skill ${sk.name}`, a, {
         kind: 'trait',
-        because: { what: 'stubborn: he distrusts new skills until he has tried them once' },
+        because: { what: `stubborn: he distrusts the new skill you taught him, "${sk.name}", until he has tried it once`, skillId: sk.id },
         text: `Bosse grumbled about the new "${sk.name}" skill, but will try it next time because he is stubborn.`,
       });
       continue;
     }
-    const steps = skillSteps(w, a, sk, `"${sk.name}" fired: ${describeTrigger(sk.trigger)}`);
+    const steps = skillSteps(w, a, sk, `you taught him the skill "${sk.name}", which fired: ${describeTrigger(sk.trigger)}`);
     const first = steps.shift();
     a.plan.push(...steps);
     return first;
@@ -745,6 +761,7 @@ export function addSkill(w, validated, source = 'written') {
     taughtTick: w.tick,
   };
   w.skills.push(sk);
+  w.choices.push({ tick: w.tick, type: 'skill', skillId: sk.id, what: `taught ${sk.name}` });
   updateTitle(w);
   return sk;
 }
@@ -789,7 +806,7 @@ function completeStep(w, a, s) {
       sk.run.failWhy = why;
       log(w, a.name, `${sk.name}: ${s.type.replaceAll('_', ' ')} failed`, a, {
         kind: 'skillfail',
-        because: { what: why },
+        because: skillBecause(sk, why),
         text: `Bosse fumbled ${s.type.replaceAll('_', ' ')} during "${sk.name}" because ${why}.`,
       });
     } else complete(w, a, s);
@@ -813,13 +830,13 @@ function finishSkillRun(w, a, s) {
       runGain: gain,
       runFails: sk.run.fails,
       runFailWhy: sk.run.failWhy,
-      because: { what: s.cause || 'it was triggered' },
+      because: skillBecause(sk, s.cause || 'it was triggered'),
       text: `Used ${sk.name}${Object.keys(gain).length ? ': ' + Object.entries(gain).map(([k, v]) => `+${v} ${k}`).join(', ') : ''}`,
     });
     if (sk.level > before)
       log(w, 'Bosse', `${sk.name} reached level ${sk.level}`, a, {
         kind: 'consequence',
-        because: { what: `he has used it ${sk.uses} times` },
+        because: skillBecause(sk, `he has used it ${sk.uses} times`),
         text: `Bosse's "${sk.name}" reached practice level ${sk.level} because he has used it ${sk.uses} times.`,
       });
     sk.run = null;
@@ -897,8 +914,8 @@ function resolveRaid(w, leader, rp) {
   } else {
     outcome = 'unguarded';
     losses = takeLoss(w, 1);
-    why = 'the cabin was unguarded';
-    text = `${leader.name} reached the cabin and took ${lossText(losses)} because it was unguarded.`;
+    why = becauseOf(w, 'the cabin was unguarded', 'unguarded').what;
+    text = `${leader.name} reached the cabin and took ${lossText(losses)} because ${why}.`;
   }
   if (['defended', 'trapped', 'walled'].includes(outcome)) {
     w.grudge++;
@@ -910,7 +927,7 @@ function resolveRaid(w, leader, rp) {
   log(w, leader.name, ['defended', 'trapped', 'walled'].includes(outcome) ? 'turned back at the guarded cabin' : 'raided the cabin', leader, {
     kind: 'raid',
     losses,
-    because: { what: why },
+    because: becauseOf(w, why, outcome === 'unguarded' ? 'unguarded' : 'raid'),
     sv: text,
   });
 }
@@ -1007,7 +1024,7 @@ function writeVerdict(w) {
   w.lastVerdict = { tick: w.tick, held, grade: held ? 'held' : partly ? 'partly' : 'broke', text, why };
   log(w, 'Bosse', held ? 'night plan held' : partly ? 'night plan partly held' : 'night plan broke', regionsObj('cabin'), {
     kind: 'plan',
-    because: { what: why },
+    because: becauseOf(w, why, 'plan'),
     text,
   });
 }
@@ -1027,6 +1044,7 @@ export function setNightPlan(w, plan, source = 'written', text = '') {
   }
   w.nightPlan = { id: 'np' + (w.nextPlanId = (w.nextPlanId || 0) + 1), ...plan, text, source, createdTick: w.tick, summary: describePlan(plan) };
   log(w, 'Bosse', 'night plan set', regionsObj('cabin'), { text: `Night plan: ${w.nightPlan.summary}` });
+  w.choices.push({ tick: w.tick, type: 'nightplan', planId: w.nightPlan.id, what: text || w.nightPlan.summary });
   interruptForPlan(w);
   return w.nightPlan;
 }
@@ -1044,10 +1062,9 @@ export function tick(w, count = 1) {
   for (let z = 0; z < count; z++) {
     w.tick++;
     if (w.thread && w.tick >= w.thread.expiresTick) resolveThread(w, 'ignore');
-    if (w.tick % 144 === 48 && !w.season?.over) {
-      if (w.thread) resolveThread(w, 'ignore');
-      createDilemma(w);
-    }
+    // A live thread is left open (default 40 game-hours) so a ~40-hour absence still finds the hook.
+    // A new card is only dealt at 08:00 when the previous one has already expired (issue #19).
+    if (w.tick % 144 === 48 && !w.season?.over && !w.thread) createDilemma(w);
     if (w.focus && w.tick - w.focus.tick >= 30) w.focus = null;
     for (const d of w.delayed.filter((d) => d.tick <= w.tick)) {
       if (d.type === 'thread_food') {
@@ -1086,7 +1103,7 @@ export function tick(w, count = 1) {
           regionsObj('lake'),
           {
             kind: 'consequence',
-            because: { day: Math.floor(d.origin / 144) + 1, what: 'the trade with Viktor' },
+            because: becauseOf(w, 'you traded with Viktor', 'event', { day: Math.floor(d.origin / 144) + 1 }),
             sv: 'Viktor cheated because Bosse traded with him earlier.',
           },
         );
@@ -1094,7 +1111,7 @@ export function tick(w, count = 1) {
         let v = w.actors.find((a) => a.name === 'Viktor');
         log(w, 'Viktor', 'remembered the trade and offered Bosse a future favor', v, {
           kind: 'consequence',
-          because: { day: Math.floor(d.origin / 144) + 1, what: 'Bosse traded with Viktor' },
+          because: becauseOf(w, 'you traded with Viktor', 'event', { day: Math.floor(d.origin / 144) + 1 }),
           sv: 'Viktor offered a favor because Bosse traded with him.',
         });
       }
@@ -1118,6 +1135,12 @@ export function tick(w, count = 1) {
         w.cabin.storage.food--;
         m.inventory.food = Math.min(10, m.inventory.food + 1);
         let find = m.memories.find((x) => /found .* at the/.test(x.what));
+        const because = becauseOf(
+          w,
+          find ? `${find.who} ${find.what}; the cabin was unguarded` : 'the cabin had food and was unguarded',
+          'theft',
+          { day: Math.floor((find ? find.tick : w.tick) / 144) + 1 },
+        );
         log(
           w,
           'Mira',
@@ -1125,10 +1148,8 @@ export function tick(w, count = 1) {
           regionsObj('cabin'),
           {
             kind: 'consequence',
-            because: find
-              ? { day: Math.floor(find.tick / 144) + 1, what: `${find.who} ${find.what}` }
-              : { day: Math.floor(w.tick / 144) + 1, what: 'the cabin had food and was unguarded' },
-            sv: 'Mira stole 1 food because the cabin had food and was unguarded.',
+            because,
+            text: `Mira stole 1 food because ${because.what}.`,
           },
         );
       }
@@ -1209,7 +1230,7 @@ export function tick(w, count = 1) {
         w.raidForecast = { side: rp.side, size: rp.size, tick: w.tick };
         log(w, 'Grim', 'left tracks near the cabin', regionsObj('cabin'), {
           kind: 'forecast',
-          because: { what: rp.reason || 'Grim is short on supplies' },
+          because: becauseOf(w, rp.reason || 'Grim is short on supplies', 'raid'),
           text: `Fresh tracks lead in from the ${rp.side}: ${rp.size} set${rp.size > 1 ? 's' : ''} of footprints. ${rp.reason || 'Grim is short on supplies'}.`,
         });
       }
@@ -1463,8 +1484,8 @@ export function resolveThread(w, choice) {
   let t = w.thread;
   if (!t) return;
   if (t.kind === 'dilemma') return resolveDilemma(w, choice);
-  const because = { threadId: t.id, choice, text: choice === 'ignore' ? 'No answer' : choice };
-  const text = `${t.npc}'s offer ended because ${because.text}.`;
+  const because = { threadId: t.id, choice, playerChoice: choice, text: choice === 'ignore' ? 'you did not answer' : `you chose ${choice}`, what: choice === 'ignore' ? 'you did not answer before the deadline' : `you chose ${choice}` };
+  const text = `${t.npc}'s offer ended because ${because.what}.`;
   w.resolvedLast = { id: t.id, npc: t.npc, choice, tick: w.tick, text };
   log(w, t.npc, `thread ${choice}`, t.where || regionsObj('cabin'), { kind: 'thread', because, text });
   w.thread = null;
@@ -1477,8 +1498,8 @@ function createDilemma(w, forced) {
   w.dilemmaHistory.push(d.id);
   const location = regionsObj('cabin');
   w.thread = { id: `dilemma-${w.tick}`, dilemmaId: d.id, kind: 'dilemma', npc: d.npc,
-    title: d.title, text: d.textFor ? d.textFor(w) : d.text, short: d.shortFor ? d.shortFor(w) : d.short || null, createdTick: w.tick, expiresTick: w.tick + (d.ttl || 144),
-    expiresClock: clock(w.tick + (d.ttl || 144)), where: location,
+    title: d.title, text: d.textFor ? d.textFor(w) : d.text, short: d.shortFor ? d.shortFor(w) : d.short || null, createdTick: w.tick, expiresTick: w.tick + (d.ttl || 240),
+    expiresClock: clock(w.tick + (d.ttl || 240)), where: location,
     options: d.options.map(([id,label,order,hint,,,,short]) => ({ id, label, short: short || null, order, hint: hint + (laterFor(d.id, id)?.hint ? ' ' + laterFor(d.id, id).hint : '') })),
     stakes: { answer: d.fn ? '' : d.options.map(o => o[3] + (laterFor(d.id, o[0])?.hint ? ' ' + laterFor(d.id, o[0]).hint : '')).join(' '), ignore: d.ignore.text + (laterFor(d.id, 'ignore') ? ' It may get worse.' : '') },
     resolvedLast: w.resolvedLast || null };

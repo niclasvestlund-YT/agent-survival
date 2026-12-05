@@ -2,13 +2,13 @@
 
 | seed | style | orders | dec/day | report lines | surprising | traced→player | traced→world | generic | no-op orders | refused | idle/null+wait % | stuck % | wait % | zero-food % | raids (loss) | min hp | caravan | path viol. |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 101 | cautious | 19 | 4.8 | 29 | 17 | 3 | 14 | 0 | 2 | 2 | 42 | 33 | 15 | 0 | 8 (2) | 100 | partial 10/10f 3/6g | 0 |
-| 202 | greedy | 19 | 4.8 | 31 | 19 | 4 | 15 | 0 | 0 | 1 | 19 | 5 | 1 | 1 | 8 (4) | 100 | full 10/10f 6/6g | 0 |
-| 303 | social | 18 | 4.5 | 30 | 18 | 5 | 13 | 0 | 1 | 1 | 32 | 21 | 9 | 0 | 6 (0) | 100 | partial 10/10f 4/6g | 0 |
-| 404 | ignorer | 1 | 0.3 | 17 | 8 | 3 | 5 | 0 | 0 | 0 | 34 | 22 | 10 | 0 | 8 (4) | 100 | partial 6/10f 3/6g | 0 |
-| 505 | offline-mcp | 10 | 2.5 | 12 | 5 | 1 | 4 | 0 | 0 | 0 | 33 | 22 | 7 | 2 | 6 (3) | 100 | partial 10/10f 5/6g | 0 |
+| 101 | cautious | 19 | 4.8 | 29 | 17 | 10 | 7 | 0 | 2 | 2 | 41 | 32 | 14 | 0 | 8 (2) | 100 | partial 10/10f 3/6g | 0 |
+| 202 | greedy | 19 | 4.8 | 31 | 18 | 9 | 9 | 0 | 0 | 1 | 34 | 22 | 10 | 0 | 8 (4) | 100 | full 10/10f 6/6g | 0 |
+| 303 | social | 18 | 4.5 | 32 | 20 | 13 | 7 | 0 | 1 | 1 | 21 | 9 | 3 | 0 | 8 (1) | 100 | missed 10/10f 5/6g | 0 |
+| 404 | ignorer | 1 | 0.3 | 16 | 6 | 3 | 3 | 0 | 0 | 0 | 37 | 25 | 11 | 0 | 6 (3) | 100 | partial 6/10f 3/6g | 0 |
+| 505 | offline-mcp | 9 | 2.3 | 12 | 5 | 3 | 2 | 0 | 0 | 0 | 45 | 36 | 14 | 0 | 8 (3) | 100 | partial 10/10f 3/6g | 0 |
 
-Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# days left. still short: # food, # goods.",9],["things were quiet because no notable events were recorded.",5],["we are down to # food. NPC is at the gate with a sack: # food for # wood, he says. NPC, walking past, mutters: \"his scale runs light. count it.\" answer before day # #:#.",5],["NPC reached the cabin and took # food because it was unguarded.",5],["caravan: #/# food, #/# goods, #.# days left. still short: # goods.",4],["caravan: #/# food, #/# goods, # hours left. still short: # goods.",4],["the caravan gave me seeds and a debt because we had only # food and # goods.",4],["NPC stole # food because the cabin had food and was unguarded.",4]]
+Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# days left. still short: # food, # goods.",9],["things were quiet because no notable events were recorded.",8],["we are down to # food. NPC is at the gate with a sack: # food for # wood, he says. NPC, walking past, mutters: \"his scale runs light. count it.\" answer before day # #:#.",5],["NPC reached the cabin and took # food because it was unguarded.",5],["NPC stole # food because the cabin had food and was unguarded.",4],["NPC is heading to the cabin from the east for supplies with # other.",4],["the caravan's food target was reached because of your orders.",3],["caravan: #/# food, #/# goods, #.# days left. still short: # goods.",3]]
 
 ```json
 {
@@ -33,8 +33,8 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
   "reportsWithProgress": "6/9",
   "offerLines": 5,
   "surprisingLines": 17,
-  "surprisingTracedToPlayerChoice": 3,
-  "surprisingTracedToWorldState": 14,
+  "surprisingTracedToPlayerChoice": 10,
+  "surprisingTracedToWorldState": 7,
   "surprisingGenericCause": 0,
   "lineKinds": {
    "quiet": 1,
@@ -49,8 +49,8 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
   "threadOutcomes": [
    "Viktor: count -> I took Viktor’s sack and counted it because you told me to count.",
    "Viktor: cut -> I cut Viktor off because you told me not to deal with him.",
-   "Viktor: decline -> I avoided a debt because I declined Viktor’s loan.",
-   "Bosse: let_be -> The rats ate 1 food because I let them be."
+   "Stranger: turn_away -> The stranger left because I turned them away.",
+   "Viktor: decline -> I avoided a debt because I declined Viktor’s loan."
   ],
   "caravan": {
    "outcome": "partial",
@@ -61,22 +61,22 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    "reward": "Seeds and a debt"
   },
   "bosseActionTicks": {
-   "walk_to": 168,
-   "null": 156,
+   "walk_to": 183,
+   "null": 154,
    "fish": 5,
    "chop_wood": 13,
    "build_wall": 5,
    "repair_wall": 7,
    "guard_cabin": 118,
-   "sleep": 20,
-   "wait": 85
+   "sleep": 10,
+   "wait": 82
   },
-  "stuckPct": 33,
-  "waitPct": 15,
-  "idleOrWaitPct": 42,
-  "noPlanPct": 54,
-  "daytimeWaitPct": 35,
-  "walkingPct": 29,
+  "stuckPct": 32,
+  "waitPct": 14,
+  "idleOrWaitPct": 41,
+  "noPlanPct": 53,
+  "daytimeWaitPct": 34,
+  "walkingPct": 32,
   "curve": [
    {
     "day": 0,
@@ -120,7 +120,7 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    },
    {
     "day": 4,
-    "food": 16,
+    "food": 18,
     "wood": 20,
     "stone": 0,
     "scrap": 0,
@@ -157,27 +157,27 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
   ],
   "decisionsPerDay": 4.8,
   "reportLines": 31,
-  "quietLines": 1,
+  "quietLines": 2,
   "reportsWithProgress": "6/9",
   "offerLines": 5,
-  "surprisingLines": 19,
-  "surprisingTracedToPlayerChoice": 4,
-  "surprisingTracedToWorldState": 15,
+  "surprisingLines": 18,
+  "surprisingTracedToPlayerChoice": 9,
+  "surprisingTracedToWorldState": 9,
   "surprisingGenericCause": 0,
   "lineKinds": {
-   "quiet": 1,
-   "thread": 9,
+   "quiet": 2,
+   "thread": 8,
    "goal": 6,
+   "decision": 2,
+   "raid": 6,
    "good": 5,
-   "raid": 7,
-   "decision": 1,
    "theft": 1,
    "caravan": 1
   },
   "threadOutcomes": [
    "Viktor: refuse -> I sent Viktor away because you did not trust his scale.",
    "Viktor: again -> Viktor sold me 3 food for 3 wood because I traded with him again.",
-   "Traveller: tend -> The traveller left 2 scrap because I tended to him.",
+   "Viktor: buy_net -> Viktor’s net brought in 3 food because I bought it.",
    "Scout: trade -> The scout traded 3 food for 2 wood because I accepted the exchange."
   ],
   "caravan": {
@@ -189,25 +189,25 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    "reward": "Stone axe and seeds"
   },
   "bosseActionTicks": {
-   "walk_to": 387,
-   "null": 102,
-   "fish": 6,
-   "chop_wood": 15,
-   "mine_stone": 8,
+   "walk_to": 301,
+   "null": 137,
+   "fish": 5,
+   "chop_wood": 12,
+   "mine_stone": 6,
    "scavenge": 6,
    "repair_wall": 8,
-   "sleep": 20,
    "craft_axe": 4,
+   "sleep": 30,
    "build_wall": 5,
-   "upgrade_cabin": 10,
-   "wait": 6
+   "upgrade_cabin": 6,
+   "wait": 57
   },
-  "stuckPct": 5,
-  "waitPct": 1,
-  "idleOrWaitPct": 19,
-  "noPlanPct": 21,
-  "daytimeWaitPct": 16,
-  "walkingPct": 67,
+  "stuckPct": 22,
+  "waitPct": 10,
+  "idleOrWaitPct": 34,
+  "noPlanPct": 40,
+  "daytimeWaitPct": 31,
+  "walkingPct": 52,
   "curve": [
    {
     "day": 0,
@@ -221,55 +221,55 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    },
    {
     "day": 1,
-    "food": 10,
+    "food": 14,
     "wood": 6,
-    "stone": 3,
-    "scrap": 0,
+    "stone": 2,
+    "scrap": 2,
     "walls": 2,
     "hp": 100,
     "hunger": 40
    },
    {
     "day": 2,
-    "food": 18,
+    "food": 20,
     "wood": 9,
-    "stone": 4,
-    "scrap": 0,
-    "walls": 4,
+    "stone": 1,
+    "scrap": 4,
+    "walls": 5,
     "hp": 100,
     "hunger": 63
    },
    {
     "day": 3,
-    "food": 18,
-    "wood": 12,
+    "food": 21,
+    "wood": 19,
     "stone": 1,
-    "scrap": 5,
+    "scrap": 6,
     "walls": 5,
     "hp": 100,
     "hunger": 41
    },
    {
     "day": 4,
-    "food": 24,
-    "wood": 31,
+    "food": 27,
+    "wood": 30,
     "stone": 1,
-    "scrap": 6,
+    "scrap": 7,
     "walls": 5,
     "hp": 100,
     "hunger": 64
    }
   ],
-  "ticksWithZeroFood": 7,
-  "zeroFoodPct": 1,
+  "ticksWithZeroFood": 0,
+  "zeroFoodPct": 0,
   "raids": 8,
   "raidsWithLoss": 4,
-  "thefts": 3,
+  "thefts": 2,
   "minBosseHp": 100,
   "anyDeath": false,
   "pathViolations": 0,
-  "uniqueReportLines": "29/31",
-  "uniqueAfterNormalizing": "27/31"
+  "uniqueReportLines": "28/31",
+  "uniqueAfterNormalizing": "26/31"
  },
  "303": {
   "style": "social",
@@ -287,55 +287,55 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    4
   ],
   "decisionsPerDay": 4.5,
-  "reportLines": 30,
+  "reportLines": 32,
   "quietLines": 1,
   "reportsWithProgress": "6/9",
   "offerLines": 5,
-  "surprisingLines": 18,
-  "surprisingTracedToPlayerChoice": 5,
-  "surprisingTracedToWorldState": 13,
+  "surprisingLines": 20,
+  "surprisingTracedToPlayerChoice": 13,
+  "surprisingTracedToWorldState": 7,
   "surprisingGenericCause": 0,
   "lineKinds": {
    "quiet": 1,
-   "thread": 9,
+   "thread": 8,
    "goal": 6,
-   "decision": 1,
+   "decision": 2,
+   "raid": 8,
    "good": 4,
-   "raid": 6,
    "theft": 2,
    "caravan": 1
   },
   "threadOutcomes": [
    "Viktor: refuse -> I sent Viktor away because you did not trust his scale.",
    "Viktor: accept -> Viktor took 1 food as a fee because nobody answered him.",
-   "Bosse: repair -> I reinforced the wall because I prepared for the storm.",
-   "Scout: trade -> The scout traded 3 food for 2 wood because I accepted the exchange."
+   "Viktor: borrow -> Viktor lent me 3 food because I accepted his loan; I owe him.",
+   "Viktor: buy_net -> Viktor’s net brought in 3 food because I bought it."
   ],
   "caravan": {
-   "outcome": "partial",
+   "outcome": "missed",
    "foodHave": 10,
    "foodNeeded": 10,
-   "goodsHave": 4,
+   "goodsHave": 5,
    "goodsNeeded": 6,
-   "reward": "Seeds and a debt"
+   "reward": "No reward"
   },
   "bosseActionTicks": {
-   "walk_to": 325,
-   "null": 137,
+   "walk_to": 398,
+   "null": 105,
    "fish": 4,
-   "repair_wall": 8,
    "chop_wood": 14,
-   "sleep": 35,
+   "repair_wall": 8,
    "scavenge": 2,
-   "wait": 50,
-   "craft_axe": 2
+   "sleep": 25,
+   "build_wall": 5,
+   "wait": 16
   },
-  "stuckPct": 21,
-  "waitPct": 9,
-  "idleOrWaitPct": 32,
-  "noPlanPct": 40,
-  "daytimeWaitPct": 32,
-  "walkingPct": 56,
+  "stuckPct": 9,
+  "waitPct": 3,
+  "idleOrWaitPct": 21,
+  "noPlanPct": 21,
+  "daytimeWaitPct": 17,
+  "walkingPct": 69,
   "curve": [
    {
     "day": 0,
@@ -350,54 +350,54 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    {
     "day": 1,
     "food": 6,
-    "wood": 6,
+    "wood": 4,
     "stone": 1,
     "scrap": 0,
-    "walls": 4,
+    "walls": 2,
     "hp": 100,
     "hunger": 40
    },
    {
     "day": 2,
-    "food": 16,
-    "wood": 18,
+    "food": 9,
+    "wood": 14,
     "stone": 1,
-    "scrap": 0,
+    "scrap": 2,
     "walls": 4,
     "hp": 100,
     "hunger": 63
    },
    {
     "day": 3,
-    "food": 14,
-    "wood": 20,
-    "stone": 1,
-    "scrap": 0,
+    "food": 8,
+    "wood": 15,
+    "stone": 0,
+    "scrap": 2,
     "walls": 5,
     "hp": 100,
-    "hunger": 41
+    "hunger": 56
    },
    {
     "day": 4,
-    "food": 16,
-    "wood": 21,
+    "food": 20,
+    "wood": 18,
     "stone": 0,
-    "scrap": 1,
-    "walls": 4,
+    "scrap": 2,
+    "walls": 5,
     "hp": 100,
-    "hunger": 64
+    "hunger": 34
    }
   ],
   "ticksWithZeroFood": 0,
   "zeroFoodPct": 0,
-  "raids": 6,
-  "raidsWithLoss": 0,
+  "raids": 8,
+  "raidsWithLoss": 1,
   "thefts": 4,
   "minBosseHp": 100,
   "anyDeath": false,
   "pathViolations": 0,
-  "uniqueReportLines": "28/30",
-  "uniqueAfterNormalizing": "24/30"
+  "uniqueReportLines": "29/32",
+  "uniqueAfterNormalizing": "26/32"
  },
  "404": {
   "style": "ignorer",
@@ -415,27 +415,27 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    0
   ],
   "decisionsPerDay": 0.3,
-  "reportLines": 17,
-  "quietLines": 1,
+  "reportLines": 16,
+  "quietLines": 2,
   "reportsWithProgress": "3/5",
   "offerLines": 5,
-  "surprisingLines": 8,
+  "surprisingLines": 6,
   "surprisingTracedToPlayerChoice": 3,
-  "surprisingTracedToWorldState": 5,
+  "surprisingTracedToWorldState": 3,
   "surprisingGenericCause": 0,
   "lineKinds": {
-   "quiet": 1,
-   "thread": 7,
+   "quiet": 2,
+   "thread": 5,
    "goal": 3,
-   "decision": 1,
-   "raid": 4,
+   "decision": 2,
+   "raid": 3,
    "caravan": 1
   },
   "threadOutcomes": [
    "Viktor: ignore -> Viktor left at dusk because nobody answered him.",
+   "Viktor: ignore -> Viktor left at dusk because nobody answered him.",
    "Viktor: ignore -> I ignored viktor is back; the situation cost whatever supplies were available.",
-   "Viktor: ignore -> Viktor charged 1 wood for the walk because I did not answer.",
-   "Sten: ignore -> I ignored sten’s lookout idea; the situation cost whatever supplies were available."
+   "Viktor: ignore -> I ignored viktor is back; the situation cost whatever supplies were available."
   ],
   "caravan": {
    "outcome": "partial",
@@ -446,25 +446,25 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    "reward": "Seeds and a debt"
   },
   "bosseActionTicks": {
-   "walk_to": 286,
-   "null": 142,
+   "walk_to": 274,
+   "null": 147,
    "fish": 2,
    "chop_wood": 18,
    "build_wall": 10,
    "repair_wall": 6,
    "sleep": 40,
    "scavenge": 2,
-   "wait": 57,
+   "wait": 64,
    "mine_stone": 6,
    "craft_axe": 2,
    "upgrade_cabin": 6
   },
-  "stuckPct": 22,
-  "waitPct": 10,
-  "idleOrWaitPct": 34,
-  "noPlanPct": 49,
-  "daytimeWaitPct": 20,
-  "walkingPct": 50,
+  "stuckPct": 25,
+  "waitPct": 11,
+  "idleOrWaitPct": 37,
+  "noPlanPct": 51,
+  "daytimeWaitPct": 19,
+  "walkingPct": 47,
   "curve": [
    {
     "day": 0,
@@ -479,7 +479,7 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    {
     "day": 1,
     "food": 4,
-    "wood": 13,
+    "wood": 12,
     "stone": 0,
     "scrap": 0,
     "walls": 4,
@@ -489,7 +489,7 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    {
     "day": 2,
     "food": 9,
-    "wood": 19,
+    "wood": 18,
     "stone": 0,
     "scrap": 0,
     "walls": 4,
@@ -519,81 +519,76 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
   ],
   "ticksWithZeroFood": 0,
   "zeroFoodPct": 0,
-  "raids": 8,
-  "raidsWithLoss": 4,
-  "thefts": 1,
+  "raids": 6,
+  "raidsWithLoss": 3,
+  "thefts": 0,
   "minBosseHp": 100,
   "anyDeath": false,
   "pathViolations": 0,
-  "uniqueReportLines": "17/17",
-  "uniqueAfterNormalizing": "16/17"
+  "uniqueReportLines": "12/16",
+  "uniqueAfterNormalizing": "11/16"
  },
  "505": {
   "style": "offline-mcp",
   "via": "mcp",
-  "orders": 10,
+  "orders": 9,
   "noopOrders": 0,
   "refusedOrders": 0,
   "stubbornDelays": 0,
-  "threadAnswers": 3,
+  "threadAnswers": 2,
   "threadsIgnored": 0,
   "ordersPerDay": [
    4,
    4,
    0,
-   2
+   1
   ],
-  "decisionsPerDay": 2.5,
+  "decisionsPerDay": 2.3,
   "reportLines": 12,
-  "quietLines": 1,
+  "quietLines": 2,
   "reportsWithProgress": "2/4",
-  "offerLines": 4,
+  "offerLines": 3,
   "surprisingLines": 5,
-  "surprisingTracedToPlayerChoice": 1,
-  "surprisingTracedToWorldState": 4,
+  "surprisingTracedToPlayerChoice": 3,
+  "surprisingTracedToWorldState": 2,
   "surprisingGenericCause": 0,
   "lineKinds": {
-   "quiet": 1,
-   "thread": 5,
+   "quiet": 2,
+   "thread": 3,
    "goal": 2,
-   "decision": 1,
+   "decision": 2,
    "raid": 2,
    "caravan": 1
   },
   "threadOutcomes": [
    "Viktor: refuse -> I sent Viktor away because you did not trust his scale.",
-   "Guard: ignore -> The guard took 1 food as a toll because I did not answer.",
-   "Sten: help -> I could not give sten food because I lacked the supplies; the opportunity passed."
+   "Viktor: ignore -> I ignored viktor offers a loan; the situation cost whatever supplies were available."
   ],
   "caravan": {
    "outcome": "partial",
    "foodHave": 10,
    "foodNeeded": 10,
-   "goodsHave": 5,
+   "goodsHave": 3,
    "goodsNeeded": 6,
    "reward": "Seeds and a debt"
   },
   "bosseActionTicks": {
-   "walk_to": 254,
-   "null": 145,
-   "fish": 4,
-   "chop_wood": 15,
-   "build_wall": 10,
+   "walk_to": 194,
+   "null": 175,
+   "fish": 5,
+   "chop_wood": 13,
+   "build_wall": 5,
    "guard_cabin": 59,
-   "repair_wall": 6,
-   "scavenge": 2,
-   "sleep": 30,
-   "wait": 43,
-   "mine_stone": 4,
-   "craft_axe": 2,
-   "upgrade_cabin": 3
+   "repair_wall": 8,
+   "sleep": 35,
+   "wait": 83
   },
-  "stuckPct": 22,
-  "waitPct": 7,
-  "idleOrWaitPct": 33,
-  "noPlanPct": 44,
-  "daytimeWaitPct": 24,
-  "walkingPct": 44,
+  "stuckPct": 36,
+  "waitPct": 14,
+  "idleOrWaitPct": 45,
+  "noPlanPct": 58,
+  "daytimeWaitPct": 42,
+  "walkingPct": 34,
   "curve": [
    {
     "day": 0,
@@ -607,20 +602,20 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    },
    {
     "day": 1,
-    "food": 0,
+    "food": 6,
     "wood": 5,
     "stone": 0,
     "scrap": 0,
-    "walls": 1,
+    "walls": 2,
     "hp": 100,
     "hunger": 40
    },
    {
     "day": 2,
-    "food": 13,
-    "wood": 7,
+    "food": 7,
+    "wood": 18,
     "stone": 0,
-    "scrap": 2,
+    "scrap": 0,
     "walls": 4,
     "hp": 100,
     "hunger": 63
@@ -628,34 +623,34 @@ Top repeated report lines (normalized): [["caravan: #/# food, #/# goods, #.# day
    {
     "day": 3,
     "food": 13,
-    "wood": 19,
+    "wood": 18,
     "stone": 0,
-    "scrap": 2,
+    "scrap": 0,
     "walls": 4,
     "hp": 100,
     "hunger": 41
    },
    {
     "day": 4,
-    "food": 12,
+    "food": 16,
     "wood": 18,
     "stone": 0,
-    "scrap": 2,
-    "walls": 5,
+    "scrap": 0,
+    "walls": 4,
     "hp": 100,
     "hunger": 64
    }
   ],
-  "ticksWithZeroFood": 14,
-  "zeroFoodPct": 2,
-  "raids": 6,
+  "ticksWithZeroFood": 0,
+  "zeroFoodPct": 0,
+  "raids": 8,
   "raidsWithLoss": 3,
-  "thefts": 1,
+  "thefts": 2,
   "minBosseHp": 100,
   "anyDeath": false,
   "pathViolations": 0,
-  "uniqueReportLines": "12/12",
-  "uniqueAfterNormalizing": "11/12"
+  "uniqueReportLines": "11/12",
+  "uniqueAfterNormalizing": "10/12"
  }
 }
 ```
@@ -735,3 +730,13 @@ LLM_DISABLED=1, seeds 101-505, 4 in-game days each. Columns: no-op = orders that
 | 303 | social | 18 | 1 | 1 | 23 | 12 | 5 | 0 | 16 | 6/10/0 | 2 (0) | 100 | missed 9/10f 3/6g |
 | 404 | ignorer | 1 | 0 | 0 | 50 | 39 | 19 | 0 | 8 | 5/3/0 | 4 (2) | 100 | partial 6/10f 3/6g |
 | 505 | offline-mcp | 10 | 0 | 0 | 46 | 37 | 14 | 0 | 5 | 1/4/0 | 6 (2) | 100 | partial 10/10f 4/6g |
+
+## snapshot
+
+| seed | style | orders | no-op | refused | idle/null+wait % | stuck % | wait % | zero-food % | surprising | player/world/generic | raids (loss) | min hp | caravan |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 101 | cautious | 19 | 2 | 2 | 42 | 33 | 15 | 0 | 17 | 3/14/0 | 8 (2) | 100 | partial 10/10f 3/6g |
+| 202 | greedy | 19 | 0 | 1 | 19 | 5 | 1 | 1 | 19 | 4/15/0 | 8 (4) | 100 | full 10/10f 6/6g |
+| 303 | social | 18 | 1 | 1 | 32 | 21 | 9 | 0 | 18 | 5/13/0 | 6 (0) | 100 | partial 10/10f 4/6g |
+| 404 | ignorer | 1 | 0 | 0 | 34 | 22 | 10 | 0 | 8 | 3/5/0 | 8 (4) | 100 | partial 6/10f 3/6g |
+| 505 | offline-mcp | 10 | 0 | 0 | 33 | 22 | 7 | 2 | 5 | 1/4/0 | 6 (3) | 100 | partial 10/10f 5/6g |

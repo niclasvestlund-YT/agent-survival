@@ -81,3 +81,13 @@ LLM_DISABLED=1, seeds 101-505, 4 in-game days each. Columns: no-op = orders that
 | 303 | social | 18 | 1 | 1 | 32 | 21 | 9 | 0 | 18 | 5/13/0 | 6 (0) | 100 | partial 10/10f 4/6g |
 | 404 | ignorer | 1 | 0 | 0 | 34 | 22 | 10 | 0 | 8 | 3/5/0 | 8 (4) | 100 | partial 6/10f 3/6g |
 | 505 | offline-mcp | 10 | 0 | 0 | 33 | 22 | 7 | 2 | 5 | 1/4/0 | 6 (3) | 100 | partial 10/10f 5/6g |
+
+## #7 causes, #10 seed village, #19 longer threads (engine-fixes)
+
+| seed | style | orders | no-op | refused | idle/null+wait % | stuck % | wait % | zero-food % | surprising | player/world/generic | raids (loss) | min hp | caravan |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 101 | cautious | 19 | 2 | 2 | 41 | 32 | 14 | 0 | 17 | 10/7/0 | 8 (2) | 100 | partial 10/10f 3/6g |
+| 202 | greedy | 19 | 0 | 1 | 34 | 22 | 10 | 0 | 18 | 9/9/0 | 8 (4) | 100 | full 10/10f 6/6g |
+| 303 | social | 18 | 1 | 1 | 21 | 9 | 3 | 0 | 20 | 13/7/0 | 8 (1) | 100 | missed 10/10f 5/6g |
+| 404 | ignorer | 1 | 0 | 0 | 37 | 25 | 11 | 0 | 6 | 3/3/0 | 6 (3) | 100 | partial 6/10f 3/6g |
+| 505 | offline-mcp | 9 | 0 | 0 | 45 | 36 | 14 | 0 | 5 | 3/2/0 | 8 (3) | 100 | partial 10/10f 3/6g |

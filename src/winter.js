@@ -1,3 +1,4 @@
+import { becauseOf } from './cause.js';
 // Season goal (minimal): get Bosse and the camp through winter. Winter starts on a fixed day, each cold night
 // burns firewood and food, the season ends with a score (survived) or a eulogy (died).
 export const WINTER_START = 1296; // Day 10 00:00 (matches the "winter is coming" deadline)
@@ -125,7 +126,7 @@ export function seasonStep(w, log, where) {
       b.lastDamage = { what: 'the cold', because: `of the cold on winter night ${n} because ${why}` };
       log(w, 'Bosse', 'cold night hurt', where('cabin'), {
         kind: 'winter',
-        because: { what: why },
+        because: becauseOf(w, why, 'winter'),
         text: `Winter night ${n} hurt Bosse (-${damage} health) because ${why}.`,
       });
     } else

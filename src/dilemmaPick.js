@@ -2,8 +2,8 @@
 // no repeats within a season (history resets with a new world). Falls back to the least recently used card.
 import { library } from './dilemmas.js';
 import { EXTRA } from './dilemma-pack.js';
+import { dilemmaDeck } from './village.js';
 if (!library.some((d) => d.id === EXTRA[0].id)) library.push(...EXTRA);
-const rnd = (w) => (w.rng = (Math.imul(w.rng, 1664525) + 1013904223) >>> 0) / 4294967296;
 export function pickDilemma(w) {
   const history = w.dilemmaHistory || [];
   const b = w.actors[0], c = w.cabin.storage;
@@ -22,5 +22,9 @@ export function pickDilemma(w) {
     pool = [...live].sort((x, y) => lastUse(x) - lastUse(y)).slice(0, 3); // least recently used
   }
   if (!pool.length) pool = library.filter((d) => !d.hidden).slice(0, 1);
-  return pool[Math.floor(rnd(w) * pool.length)];
+  // Walk a seed-shuffled deck so two seeds do not share a thread schedule (issue #10).
+  // Eligibility and the no-repeat history still apply. Mid-run w.rng is left alone.
+  const order = dilemmaDeck(w, library.map((d) => d.id));
+  const ranked = [...pool].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return ranked[0];
 }

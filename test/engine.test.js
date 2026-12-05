@@ -89,7 +89,7 @@ const score = (w) => { const c = w.cabin.storage; return c.food + c.wood * 0.5 +
 async function answered(id, policy) {
   const w = calmWorld(id);
   if (policy !== 'ignore') await order(w, w.thread.options[policy === 'accept' ? 0 : 1].order);
-  else tick(w, 144); // the card expires unanswered at the next 08:00
+  else tick(w, Math.max(1, w.thread.expiresTick - w.tick + 1)); // wait out the card's own deadline
   tick(w, 120); // follow-ups land within two days
   return w;
 }
@@ -299,4 +299,109 @@ test('B no dilemma repeats within a season and the cards depend on world state',
   const ids = new Set();
   for (let i = 0; i < 40; i++) { poor.rng = 7 * i + 1; poor.dilemmaHistory = []; ids.add(pickDilemma(poor).id); }
   for (const id of ['rats', 'woodpile', 'peddler', 'tracks', 'toll', 'net', 'watchtower', 'truce']) assert.ok(!ids.has(id), `${id} needs stock or grudge`);
+});
+
+// ---- #7 causes name the player's decision (orders, night plan, skills, threads) ----
+test('#7 an unguarded raid names the order that left the cabin open', async () => {
+  const w = fresh(11);
+  w.tick = 96;
+  w.nightPlan = null;
+  const r = await order(w, 'fish');
+  assert.ok(r.ok);
+  const b = w.actors[0];
+  b.action = { type: 'fish', remaining: 40, orderId: r.plan?.[0] && w.choices.at(-1)?.id };
+  b.plan = [];
+  w.raidPlan = { tick: w.tick, raid: true, side: 'north', size: 1 };
+  w.cabin.storage.food = 6;
+  tick(w, 50);
+  const raid = w.events.filter((e) => e.kind === 'raid').pop();
+  assert.ok(raid, 'a raid was logged');
+  assert.match(raid.because.what, /I wasn’t ordered to guard last night/);
+  assert.match(raid.because.what, /you ordered "fish"/);
+  assert.ok(raid.because.orderId, 'order id is carried on the cause');
+});
+test('#7 a night-plan verdict names the plan the player wrote', async () => {
+  const { setPlan } = await import('../src/world.js');
+  const w = fresh(11);
+  w.tick = 96;
+  const r = await setPlan(w, { text: 'guard north side every night' });
+  assert.ok(r.ok);
+  const b = w.actors[0];
+  b.x = 7; b.y = 16; b.action = null; b.plan = []; b.hunger = 10; b.energy = 90;
+  tick(w, 6);
+  w.raidPlan = { tick: w.tick, raid: true, side: 'east', size: 1 };
+  w.cabin.storage.food = 6; w.cabin.storage.wood = 6;
+  tick(w, 144 - 102 + 40);
+  const v = w.events.filter((e) => e.kind === 'plan').pop();
+  assert.ok(v);
+  assert.match(v.because.what, /your night plan/);
+  assert.equal(v.because.planId, w.choices.find((c) => c.type === 'nightplan')?.planId);
+});
+test('#7 a taught skill’s report names the skill the player taught', async () => {
+  const { teachSkill } = await import('../src/world.js');
+  const w = fresh(5);
+  const r = await teachSkill(w, { text: 'Lake fishing: when food < 3 and it is day, walk to lake, fish x3, return' });
+  assert.ok(r.ok, JSON.stringify(r));
+  w.skills[0].grumbled = true;
+  w.cabin.storage.food = 0; w.cabin.storage.fish = 0;
+  w.tick = 48;
+  tick(w, 400);
+  const ev = w.events.filter((e) => e.kind === 'skill').pop();
+  assert.ok(ev);
+  assert.match(ev.because.what, /you taught him the skill "Lake fishing"/);
+  assert.equal(ev.because.skillId, w.skills[0].id);
+});
+
+// ---- #10 village flavour follows the seed ----
+test('#10 same seed + same orders produce the same world', async () => {
+  const run = async () => {
+    const w = createWorld(101);
+    for (let i = 0; i < 2 * 144; i++) {
+      tick(w, 1);
+      if (w.thread && i % 12 === 5) await order(w, w.thread.options[0].order);
+    }
+    return JSON.stringify({
+      pois: w.pois, sch: w.schedules, prices: w.prices, deck: w.dilemmaDeck, hist: w.dilemmaHistory,
+      storage: w.cabin.storage, pos: w.actors.map((a) => [a.name, a.x, a.y]),
+      ev: w.events.map((e) => [e.tick, e.who, e.what]),
+    });
+  };
+  assert.equal(await run(), await run());
+});
+test('#10 seeds 101 and 202 differ in NPC schedules, finds and the dilemma deck', () => {
+  const a = createWorld(101), b = createWorld(202);
+  assert.notEqual(JSON.stringify(a.schedules), JSON.stringify(b.schedules), 'schedules');
+  assert.notEqual(JSON.stringify(a.pois), JSON.stringify(b.pois), 'finds');
+  assert.notEqual(JSON.stringify(a.prices), JSON.stringify(b.prices), 'prices');
+  // first card is already drawn in createWorld when FIRST_NIGHT=0
+  assert.ok(a.dilemmaDeck && b.dilemmaDeck);
+  assert.notEqual(JSON.stringify(a.dilemmaDeck), JSON.stringify(b.dilemmaDeck), 'deck');
+  assert.notEqual(a.dilemmaHistory[0], b.dilemmaHistory[0], 'first thread differs');
+});
+
+// ---- #19 longer-lived threads and a wood sink ----
+test('#19 an unanswered thread stays open for a 40-hour absence and leaves a stake if missed', () => {
+  const w = fresh(17);
+  assert.ok(w.thread, 'a thread is open at the start');
+  const id = w.thread.id;
+  const ttl = w.thread.expiresTick - w.tick;
+  assert.ok(ttl >= 200, `ttl is at least ~33 game-hours (got ${ttl} ticks)`);
+  tick(w, 200);
+  assert.ok(w.thread && w.thread.id === id, 'still the same thread after 200 ticks');
+  const left = w.thread.expiresTick - w.tick;
+  tick(w, left + 1);
+  assert.equal(w.thread, null);
+  // leftover stake: an ignore follow-up is scheduled, or an immediate ignore cost was applied
+  const later = (w.delayed || []).some((d) => d.type === 'later' && d.choice === 'ignore');
+  const ignored = w.events.some((e) => e.kind === 'thread' && /did not answer|ignored/.test(e.because?.what || e.text || ''));
+  assert.ok(later || ignored, 'missing the thread left a visible stake');
+});
+test('#19 past the wood cap, wood is spent on walls or a cabin upgrade', () => {
+  const w = fresh(9);
+  Object.assign(w.cabin.storage, { wood: 20, food: 12, stone: 4, scrap: 0 });
+  w.cabin.walls = 0; w.cabin.lastWallCare = w.tick;
+  w.actors[0].plan = []; w.actors[0].action = null; w.actors[0].x = 7; w.actors[0].y = 16;
+  tick(w, 144 * 2);
+  assert.ok(w.cabin.walls >= 2 || w.cabin.chest || w.cabin.lock, 'wood went into the cabin');
+  assert.ok(w.cabin.storage.wood + w.actors[0].inventory.wood < 20 || w.cabin.walls >= 2, 'not stuck at the cap with nothing to spend');
 });
