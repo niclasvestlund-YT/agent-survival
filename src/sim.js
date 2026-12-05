@@ -3,6 +3,7 @@ import { pickDilemma, optionFor, definition } from './dilemmas.js';
 // The only module that mutates game state. All randomness comes from state.rng.
 import { worldGrid, findPath, nearestWalkable } from './path.js';
 import { refreshUsage } from './usage.js';
+import { seasonStep } from './winter.js';
 import { POST, describePlan } from './nightplan.js';
 import { gridFor, buildKey, sideOf, wallsOnSide, trapOnSide, smashWall, harvestFields, ensureBuild } from './build.js';
 let curW = null;
@@ -43,6 +44,7 @@ export function createWorld(seed = 42) {
     version: 1,
     tick: 48,
     rng: seed,
+    seed,
     actors: [b, v, m, g, s],
     cabin: {
       walls: 0,
@@ -340,7 +342,10 @@ function complete(w, a, s) {
         log(w, a.name, `found ${amount} ${poi.loot} at the ${poi.name}`, a, { kind: 'consequence' });
       }
       if (rand(w) < 0.8) i[rand(w) < 0.5 ? 'food' : 'scrap'] += 2;
-      if (rand(w) < 0.1) a.hp -= 5;
+      if (rand(w) < 0.1) {
+        a.hp -= 5;
+        a.lastDamage = { what: 'a scavenging injury', because: 'of an injury while scavenging the ruins' };
+      }
       break;
     }
     case 'build_wall':
@@ -1019,7 +1024,7 @@ export function tick(w, count = 1) {
   for (let z = 0; z < count; z++) {
     w.tick++;
     if (w.thread && w.tick >= w.thread.expiresTick) resolveThread(w, 'ignore');
-    if (w.tick % 144 === 48) {
+    if (w.tick % 144 === 48 && !w.season?.over) {
       if (w.thread) resolveThread(w, 'ignore');
       createDilemma(w);
     }
@@ -1138,7 +1143,11 @@ export function tick(w, count = 1) {
     for (const a of w.actors) {
       a.hunger = Math.min(100, a.hunger + 0.16);
       a.energy = Math.max(0, a.energy - (w.goal.next && night(w.tick) ? 0.24 : 0.12));
-      if (a.hunger >= 100) a.hp = Math.max(0, a.hp - 0.12);
+      if (a.hunger >= 100) {
+        a.hp = Math.max(0, a.hp - 0.12);
+        a.lastDamage = { what: 'hunger', because: 'of hunger because the stores ran dry' };
+      }
+      if (a.dead) continue;
       if (!a.action) {
         let next = a.plan.shift();
         if (
@@ -1251,6 +1260,7 @@ export function tick(w, count = 1) {
       if (arrived) resolveRaid(w, arrived, rp);
     }
     nightWatch(w);
+    seasonStep(w, log, regionsObj);
     refreshUsage(w);
     if (w.tick % 288 === 0 && w.rep.notoriety > 0) w.rep.notoriety = Math.max(0, w.rep.notoriety - 1);
     updateGoal(w);

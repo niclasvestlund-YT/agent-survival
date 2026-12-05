@@ -1,4 +1,4 @@
-import { teachSkill, saveOffer, dismissOffer, forget, skillsView, setPlan, nightView, build } from './world.js';
+import { teachSkill, saveOffer, dismissOffer, forget, skillsView, setPlan, nightView, build, newSeason } from './world.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -143,6 +143,12 @@ http
           let r = await order(world, b.text);
           save(world);
           return json(res, r);
+        }
+        if (u.pathname === '/api/newseason' && req.method === 'POST') {
+          if (!world.season?.over) return json(res, { error: 'The season is not over yet.' }, 400);
+          world = newSeason(world);
+          save(world);
+          return json(res, { ok: true, seed: world.seed });
         }
         if (u.pathname === '/api/build' && req.method === 'POST') {
           let b = await body(req);

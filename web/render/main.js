@@ -639,9 +639,22 @@ function hud() {
         ]);
     }
   }
+  const hPrev = h;
+  h = '';
+  if (w.season?.over) {
+    const se = w.season;
+    h += se.outcome === 'died'
+      ? `<div class="season died"><h3>Bosse has died</h3><div>${esc(se.eulogy?.text || '')}</div><button class="btn" data-newseason>Start a new season</button></div>`
+      : `<div class="season won"><h3>You survived the winter</h3><div>Score <strong>${se.score}</strong> (${Object.entries(se.parts || {}).map(([k, v]) => `${esc(k)} ${v}`).join(', ')})</div><button class="btn" data-newseason>Start a new season</button></div>`;
+  } else if (w.winter) {
+    const n = Math.min(3, Math.floor((w.tick - w.winter.startTick) / 144) + 1);
+    const st = w.cabin?.storage || {}, b0 = w.actors[0].inventory;
+    h += `<div class="season"><h3>Winter, night ${n} of 3</h3><small>Each cold night burns 3 wood and 2 food. Wood ${(st.wood || 0) + b0.wood}, food ${(st.food || 0) + (st.fish || 0) + b0.food + b0.fish}, wall ${w.cabin?.walls || 0}. Fields are frozen.</small></div>`;
+  }
+  h += hPrev;
   if (w.thread) h += threadCard(w.thread, w.tick);
   const banner = $('#dilemmaBanner');
-  const bannerHtml = w.thread?.kind === 'dilemma' ? threadCard(w.thread, w.tick) : '';
+  const bannerHtml = w.thread?.kind === 'dilemma' && !w.season?.over ? threadCard(w.thread, w.tick) : '';
   banner.hidden = !bannerHtml;
   if (banner._h !== bannerHtml) { banner.innerHTML = bannerHtml; banner._h = bannerHtml; wireThread(banner); }
   q.hidden = !h;
@@ -649,6 +662,7 @@ function hud() {
     q.innerHTML = h;
     q._h = h;
     wireThread(q);
+    q.querySelector('[data-newseason]')?.addEventListener('click', async () => { await fetch('/api/newseason', { method: 'POST' }); location.reload(); });
   }
   // World lines into the chat log (notable only)
   const seen = new Set(chat.filter((m) => m.k === 'world').map((m) => m.id));

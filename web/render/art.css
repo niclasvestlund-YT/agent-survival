@@ -168,3 +168,6 @@ dialog::backdrop{background:#0a0805b0}
 #buildHint{min-width:120px;font-size:12px}#buildHint.good{color:#7fd68a}#buildHint.bad{color:#f08a6a}
 @media (max-width:900px){#buildBar{bottom:96px}}
 body.building #dilemmaBanner,body.building #eventControls,body.building #quest{display:none}
+#quest .season{border-top:3px solid #241a14;margin-top:6px;padding-top:6px;font:14px/1.35 system-ui,sans-serif}
+#quest .season h3{font:16px Ninja,monospace;color:#ffd34d}
+#quest .season.died h3{color:#f08a6a}#quest .season.won h3{color:#7fd68a}

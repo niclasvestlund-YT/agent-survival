@@ -344,7 +344,7 @@ export function validReport(text, fact) { return reportValidation(text, fact) ==
 export let reportDiagnostics = [];
 export async function report(events) {
   reportDiagnostics = [];
-  const rank = { plan: 6, forecast: 0, caravan: 5, raid: 4, theft: 4, thread: 3, goal: 3, skill: 3, consequence: 3, trait: 1 };
+  const rank = { death: 8, winter: 6, plan: 6, forecast: 0, caravan: 5, raid: 4, theft: 4, thread: 3, goal: 3, skill: 3, consequence: 3, trait: 1 };
   const seenText = new Set();
   const candidates = mergeSkillEvents(events).filter((e) => {
     const t = e.text || e.sv;
@@ -360,13 +360,14 @@ export async function report(events) {
     .sort((a, b) => a.i - b.i)
     .map((x) => x.e);
   const facts = notable.map((e, id) => ({ id, text: e.text || e.sv, because: typeof e.because === 'string' ? e.because : e.because?.text || e.because?.what || '', kind: e.kind === 'theft' || /stole|theft/i.test(e.what || '') ? 'theft' : e.kind || 'good', tick: e.tick, where: e.where }));
-  const lines = facts.map((f) => ({ text: f.text, because: f.because, kind: ['raid','theft','good','thread','caravan','plan'].includes(f.kind) ? f.kind : 'good', source: 'template', tick: f.tick, where: f.where }));
+  const lines = facts.map((f) => ({ text: f.text, because: f.because, kind: ['raid','theft','good','thread','caravan','plan','winter','death'].includes(f.kind) ? f.kind : 'good', source: 'template', tick: f.tick, where: f.where }));
   if (!lines.length) lines.push({text: 'Things were quiet because no notable events were recorded.', because: 'no notable events were recorded', kind:'quiet', source:'template'});
   if (lines.length < 2) lines.push({text: 'I kept an eye on the caravan goal because it is our next task.', because:'the caravan goal', kind:'quiet', source:'template'});
-  const llmFacts = facts.filter((f) => f.kind !== 'plan');
+  const exact = ['plan', 'winter', 'death'];
+  const llmFacts = facts.filter((f) => !exact.includes(f.kind));
   const result = llmFacts.length ? await call('report', JSON.stringify({facts: llmFacts.map(({id,text,because,kind}) => ({id,text,because,kind}))})) : null;
   for (const f of facts) {
-    if (f.kind === 'plan') continue; // plan verdicts stay plain and exact
+    if (exact.includes(f.kind)) continue; // plan, winter and death lines stay plain and exact
     const matches = (Array.isArray(result?.lines) ? result.lines : []).filter(x => x && x.fact === f.id);
     const reason = matches.length === 1 ? reportValidation(matches[0].text, f) : 'missing_or_duplicate';
     reportDiagnostics.push({fact:f, text:matches[0]?.text, reason});

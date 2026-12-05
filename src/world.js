@@ -65,7 +65,20 @@ export async function setPlan(w, input, source = 'written') {
   if (w.raidForecast) reply += ` (Tracks from the ${w.raidForecast.side} tonight.)`;
   return { ok: true, via, plan, reply: reply + ` (cost ${COST.night_plan} usage; it holds every night)` + lowNote(w), usage: usageView(w), night: nightView(w) };
 }
+export function newSeason(old) {
+  const w = ensureState(createWorld((old.seed || 42) + 1));
+  w.legacy = old.legacy || [];
+  // legacy: what Bosse learned carries over, at half practice
+  w.skills = (old.skills || []).map((s) => ({ ...s, uses: Math.floor((s.uses || 0) / 2), run: null, lastTick: undefined, grumbled: true }));
+  w.nextSkillId = old.nextSkillId;
+  ensureState(w);
+  return w;
+}
 export async function order(w, text) {
+  if (w.season?.over) {
+    const msg = w.season.outcome === 'died' ? 'Bosse is dead. Start a new season to begin again.' : 'The season is over. Start a new season to play on.';
+    return { ok: false, plan: [], message: msg, reply: msg, usage: usageView(w) };
+  }
   if (isCancel(text) || looksLikeNightPlan(text)) {
     const r = await setPlan(w, { text }, 'written');
     return { ...r, plan: [], rules: {}, source: 'nightplan' };

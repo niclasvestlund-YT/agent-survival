@@ -17,6 +17,7 @@ web/art.html + web/render/*   the renderer (pixel art, camera, lighting, HUD, au
 src/path.js       A* pathfinding on the solid-tile grid (web/render/map.js) used by sim movement
 src/dilemmas.js   daily dilemma library
 src/build.js      walls/traps/fields: validation, dynamic A* grid, fields (web/render/build.js is the UI)
+- `src/winter.js`: season goal. Winter start, cold nights, score, eulogy, legacy.
 src/nightplan.js  night plan parsing/validation (rules for posts, raids, flee live in sim.js)
 src/usage.js      the shared Usage pool (costs, midnight refill); every player/MCP command must spend from it
 src/skills.js     skill validation, plain-words parser, titles (pure; rules stay in sim.js)
