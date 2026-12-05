@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import { createWorld, tick, queueOrder, ensureState, clock, addSkill, forgetSkill, useSkillNow, setNightPlan } from './sim.js';
-import { parseOrder, report, llmSkill, llmNightPlan } from './llm.js';
+import { tickMs, freezeMs, ticksFor } from './pace.js';
+import { parseOrder, fallbackOrder, report, llmSkill, llmNightPlan } from './llm.js';
 import { looksLikeNightPlan, isCancel, parseNightPlanText, validateNightPlan, describePlan } from './nightplan.js';
 import { validateSkill, parseSkillText, parseTrigger, acknowledgement, describeSkill, pathOf, MAX_SKILLS } from './skills.js';
 import { optionFor } from './dilemmas.js';
+import { describePlanText, describeRules, notUnderstood } from './orderreply.js';
 import { placeStructure, removeStructure } from './build.js';
 import { spendUsage, usageView, lowNote, COST } from './usage.js';
 const path = 'data/world.json';
@@ -120,20 +122,30 @@ function rememberSequence(w, text, plan) {
 }
 async function orderInner(w, text) {
   if (w.thread?.kind === 'dilemma' && optionFor(w.thread, text)) {
-    const result = queueOrder(w, [], { _text: text.trim().toLowerCase() });
-    return { ...result, rules: {}, source: 'dilemma', reply: result.dilemmaReply };
+    // Standing rules inside the answer ("don't trust the guy by the lake") are kept, not dropped, and confirmed.
+    const rules = fallbackOrder(text).rules;
+    const result = queueOrder(w, [], { ...rules, _text: text.trim().toLowerCase() });
+    const confirm = describeRules(rules);
+    return { ...result, rules, source: 'dilemma', reply: [result.dilemmaReply, ...confirm].filter(Boolean).join(' ') };
   }
   let parsed = await parseOrder(text);
+  if (parsed.unknown) return { ok: false, plan: [], rules: {}, message: notUnderstood(text, !!w.thread), reply: notUnderstood(text, !!w.thread), source: parsed.source };
   let result = queueOrder(w, parsed.plan, { ...parsed.rules, _text: text.trim().toLowerCase() });
+  if (result.ok === false)
+    return { ...parsed, ...result, plan: [], reply: "I'm already holding three orders. Ask again when I've finished one, or teach me a skill or rule instead." };
   let steps = result.plan || [];
-  let reply = result.dilemmaReply || (steps.length
-    ? 'I will ' + steps.map((s) => (phrases[s.type] || s.type) + (s.npc ? ' with ' + s.npc : '')).join(' and ') + '.'
-    : 'I will hold off for now.');
-  let d = result.deviations || [];
-  if (d.some((x) => x.startsWith('stubborn'))) reply += ' I am stubborn: I will finish my work first.';
-  else if (d.some((x) => x.startsWith('greedy'))) reply += ' I am keeping the food.';
-  else if (d.some((x) => x.startsWith('afraid'))) reply += ' Grim scares me; tell me again.';
-  else if (steps.some((s) => s.type === 'trade_with')) reply += ' I expect a good deal.';
+  const d = result.deviations || [];
+  const said = [];
+  // Trait deviations come first, with their reason, so the player sees why before what.
+  said.push(...(result.deviationSay || []));
+  if (d.length && !result.deviationSay?.length) said.push(`(${d.join('; ')})`);
+  const ruleLines = describeRules({ ...parsed.rules, unavoid: parsed.rules?.unavoid });
+  said.push(...ruleLines);
+  const planText = describePlanText(steps);
+  if (planText) said.push(planText);
+  if (steps.some((s) => s.type === 'trade_with')) said.push('I expect a good deal.');
+  if (!planText && !ruleLines.length && !d.length) said.push('Okay, noted.');
+  const reply = result.dilemmaReply || said.join(' ');
   if (result.ok) rememberSequence(w, text.trim(), steps);
   return { ...parsed, ...result, reply };
 }
@@ -146,11 +158,15 @@ export async function readReport(w) {
           (e.tick === w.lastReadTick && (e.sequence || 0) > (w.lastReadSequence || 0))) &&
         e.tick <= until,
     );
-  let r = await report(events);
+  const thread0 = w.thread;
+  w.reportSeen ||= {};
+  let r = await report(events.filter((e) => e.what !== 'dilemma appeared'), thread0 ? 2 : 3, { seen: w.reportSeen, tick: w.tick });
   w.lastReadTick = until;
   w.lastReadSequence = w.eventSequence || 0;
   let thread = w.thread;
-  let lines = r.lines.slice(-(thread ? 3 : 4));
+  // the open-thread line below shows the dilemma; the caravan progress line replaces the old filler
+  let lines = (thread ? r.lines.filter((l) => l.text !== thread.text) : r.lines).filter((l) => !(l.kind === 'quiet' && /caravan goal/.test(l.text))).slice(-(thread ? 2 : 3));
+  const progress = w.goal?.status === 'waiting' ? w.goal.progress : null;
   if (thread)
     lines.push({
       text: `${thread.text} Answer before ${thread.expiresClock}.`,
@@ -159,14 +175,17 @@ export async function readReport(w) {
       source: 'template',
       where: thread.where, tick: thread.createdTick,
     });
+  if (progress) lines.push({ text: progress, because: 'the caravan arrives at ' + w.goal.arrivesClock, kind: 'goal', source: 'template', tick: w.tick });
   let dramatic = events.find((e) => e.dramatic)?.dramatic || null;
   lines = lines.map(line => { const event = events.find(e => e.text === line.text || e.sv === line.text || e.because === line.because); return { ...line, tick: line.tick ?? event?.tick, where: line.where ?? event?.where }; });
-  const moments = events.filter(e => e.where && ['raid', 'thread', 'caravan', 'consequence'].includes(e.kind)).slice(-3).map(e => ({ tick:e.tick, where:e.where, label:e.text || e.sv || e.what }));
+  const moments = events.filter(e => e.where && ['raid', 'thread', 'caravan', 'consequence', 'decision'].includes(e.kind)).slice(-3).map(e => ({ tick:e.tick, where:e.where, label:e.text || e.sv || e.what }));
   return { ...r, lines, report: lines.map((x) => x.text).join('\n'), thread, dramatic, moments };
 }
 export function catchup(w, ms) {
-  let rate = Math.max(100, Number(process.env.TICK_MS) || 5000),
-    n = Math.max(0, Math.floor(ms / rate));
+  // The world only runs while the player has been around within the freeze window (see pace.js).
+  const visited = w.lastVisit || w.lastSeen || Date.now();
+  const lived = Math.max(0, freezeMs() - Math.max(0, (w.lastSeen || Date.now()) - visited));
+  const n = ticksFor(w.tick, Math.min(Math.max(0, ms), lived));
   if (n) tick(w, n);
   return n;
 }

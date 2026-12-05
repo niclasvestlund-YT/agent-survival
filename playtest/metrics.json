@@ -4,6 +4,9 @@
    "style": "cautious",
    "via": "http",
    "orders": 19,
+   "noopOrders": 2,
+   "refusedOrders": 2,
+   "stubbornDelays": 0,
    "threadAnswers": 4,
    "threadsIgnored": 0,
    "ordersPerDay": [
@@ -13,146 +16,157 @@
     4
    ],
    "decisionsPerDay": 4.8,
-   "reportLines": 28,
-   "quietLines": 4,
+   "reportLines": 29,
+   "quietLines": 1,
+   "reportsWithProgress": "6/9",
    "offerLines": 5,
-   "surprisingLines": 19,
-   "surprisingTracedToPlayerChoice": 4,
-   "surprisingTracedToWorldState": 10,
-   "surprisingGenericCause": 5,
+   "surprisingLines": 17,
+   "surprisingTracedToPlayerChoice": 3,
+   "surprisingTracedToWorldState": 14,
+   "surprisingGenericCause": 0,
    "lineKinds": {
-    "quiet": 4,
+    "quiet": 1,
     "thread": 9,
-    "good": 6,
-    "raid": 7,
-    "theft": 1,
-    "caravan": 1
+    "goal": 6,
+    "decision": 1,
+    "good": 4,
+    "raid": 6,
+    "caravan": 1,
+    "theft": 1
    },
    "threadOutcomes": [
-    "Mira: decline -> Mira drog sig undan eftersom jag tackade nej till affären.",
-    "Sten: decline -> Sten svalnade eftersom jag tackade nej.",
-    "Viktor: decline -> Viktor höjde priset på nästa affär eftersom jag tackade nej.",
-    "Mira: decline -> Mira drog sig undan eftersom jag tackade nej till affären."
+    "Viktor: count -> I took Viktor’s sack and counted it because you told me to count.",
+    "Viktor: cut -> I cut Viktor off because you told me not to deal with him.",
+    "Viktor: decline -> I avoided a debt because I declined Viktor’s loan.",
+    "Bosse: let_be -> The rats ate 1 food because I let them be."
    ],
    "caravan": {
-    "outcome": "missed",
-    "foodHave": 0,
+    "outcome": "partial",
+    "foodHave": 10,
     "foodNeeded": 10,
     "goodsHave": 3,
     "goodsNeeded": 6,
-    "reward": "Ingen belöning"
+    "reward": "Seeds and a debt"
    },
    "bosseActionTicks": {
-    "null": 208,
-    "walk_to": 132,
-    "chop_wood": 20,
+    "walk_to": 168,
+    "null": 156,
+    "fish": 5,
+    "chop_wood": 13,
     "build_wall": 5,
-    "wait": 145,
-    "guard_cabin": 59,
-    "repair_wall": 2,
-    "sleep": 5,
-    "fish": 1
+    "repair_wall": 7,
+    "guard_cabin": 118,
+    "sleep": 20,
+    "wait": 85
    },
-   "idleOrWaitPct": 61,
-   "noPlanPct": 51,
-   "daytimeWaitPct": 58,
-   "walkingPct": 23,
+   "stuckPct": 33,
+   "waitPct": 15,
+   "idleOrWaitPct": 42,
+   "noPlanPct": 54,
+   "daytimeWaitPct": 35,
+   "walkingPct": 29,
    "curve": [
     {
      "day": 0,
-     "food": 6,
-     "wood": 3,
+     "food": 1,
+     "wood": 6,
      "stone": 1,
      "scrap": 0,
      "walls": 0,
      "hp": 100,
-     "hunger": 20
+     "hunger": 62
     },
     {
      "day": 1,
-     "food": 6,
-     "wood": 16,
+     "food": 10,
+     "wood": 6,
      "stone": 0,
      "scrap": 0,
-     "walls": 1,
+     "walls": 2,
      "hp": 100,
-     "hunger": 43
+     "hunger": 40
     },
     {
      "day": 2,
-     "food": 3,
-     "wood": 30,
+     "food": 15,
+     "wood": 14,
      "stone": 0,
      "scrap": 0,
-     "walls": 2,
+     "walls": 4,
      "hp": 100,
-     "hunger": 66
+     "hunger": 63
     },
     {
      "day": 3,
-     "food": 0,
-     "wood": 29,
+     "food": 16,
+     "wood": 18,
      "stone": 0,
      "scrap": 0,
-     "walls": 2,
+     "walls": 4,
      "hp": 100,
-     "hunger": 100
+     "hunger": 41
     },
     {
      "day": 4,
-     "food": 0,
-     "wood": 30,
+     "food": 16,
+     "wood": 20,
      "stone": 0,
      "scrap": 0,
-     "walls": 1,
-     "hp": 83,
-     "hunger": 100
+     "walls": 4,
+     "hp": 100,
+     "hunger": 64
     }
    ],
-   "ticksWithZeroFood": 210,
-   "zeroFoodPct": 36,
-   "raids": 11,
-   "raidsWithLoss": 6,
-   "thefts": 1,
-   "minBosseHp": 82.71999999999935,
+   "ticksWithZeroFood": 0,
+   "zeroFoodPct": 0,
+   "raids": 8,
+   "raidsWithLoss": 2,
+   "thefts": 2,
+   "minBosseHp": 100,
    "anyDeath": false,
    "pathViolations": 0,
-   "uniqueReportLines": "24/28",
-   "uniqueAfterNormalizing": "17/28"
+   "uniqueReportLines": "29/29",
+   "uniqueAfterNormalizing": "25/29"
   },
   "202": {
    "style": "greedy",
    "via": "http",
-   "orders": 20,
-   "threadAnswers": 5,
+   "orders": 19,
+   "noopOrders": 0,
+   "refusedOrders": 1,
+   "stubbornDelays": 0,
+   "threadAnswers": 4,
    "threadsIgnored": 0,
    "ordersPerDay": [
-    7,
+    6,
     5,
     4,
     4
    ],
-   "decisionsPerDay": 5,
-   "reportLines": 30,
-   "quietLines": 2,
-   "offerLines": 6,
-   "surprisingLines": 22,
-   "surprisingTracedToPlayerChoice": 5,
-   "surprisingTracedToWorldState": 14,
-   "surprisingGenericCause": 3,
+   "decisionsPerDay": 4.8,
+   "reportLines": 31,
+   "quietLines": 1,
+   "reportsWithProgress": "6/9",
+   "offerLines": 5,
+   "surprisingLines": 19,
+   "surprisingTracedToPlayerChoice": 4,
+   "surprisingTracedToWorldState": 15,
+   "surprisingGenericCause": 0,
    "lineKinds": {
-    "quiet": 2,
-    "thread": 11,
-    "good": 6,
-    "theft": 4,
-    "raid": 6,
+    "quiet": 1,
+    "thread": 9,
+    "goal": 6,
+    "good": 5,
+    "raid": 7,
+    "decision": 1,
+    "theft": 1,
     "caravan": 1
    },
    "threadOutcomes": [
-    "Mira: accept -> Mira gav mig 2 mat och ett tips om Grim för 1 ved eftersom jag accepterade. Jag gillar inte att betala!",
-    "Sten: accept -> Sten fick 1 sten och lovade hjälpa mig eftersom jag accepterade.",
-    "Viktor: accept -> Viktor räknade skulden som betald eftersom jag pratade med honom.",
-    "Mira: accept -> Mira gav mig 2 mat och ett tips om Grim för 1 ved eftersom jag accepterade. Jag gillar inte att betala!"
+    "Viktor: refuse -> I sent Viktor away because you did not trust his scale.",
+    "Viktor: again -> Viktor sold me 3 food for 3 wood because I traded with him again.",
+    "Traveller: tend -> The traveller left 2 scrap because I tended to him.",
+    "Scout: trade -> The scout traded 3 food for 2 wood because I accepted the exchange."
    ],
    "caravan": {
     "outcome": "full",
@@ -160,91 +174,98 @@
     "foodNeeded": 10,
     "goodsHave": 6,
     "goodsNeeded": 6,
-    "reward": "Stenyxa och frön"
+    "reward": "Stone axe and seeds"
    },
    "bosseActionTicks": {
-    "null": 167,
-    "walk_to": 262,
-    "chop_wood": 18,
-    "mine_stone": 4,
-    "scavenge": 4,
-    "fish": 4,
-    "craft_axe": 2,
-    "wait": 101,
-    "sleep": 10,
-    "build_wall": 5
+    "walk_to": 387,
+    "null": 102,
+    "fish": 6,
+    "chop_wood": 15,
+    "mine_stone": 8,
+    "scavenge": 6,
+    "repair_wall": 8,
+    "sleep": 20,
+    "craft_axe": 4,
+    "build_wall": 5,
+    "upgrade_cabin": 10,
+    "wait": 6
    },
-   "idleOrWaitPct": 46,
-   "noPlanPct": 43,
-   "daytimeWaitPct": 36,
-   "walkingPct": 45,
+   "stuckPct": 5,
+   "waitPct": 1,
+   "idleOrWaitPct": 19,
+   "noPlanPct": 21,
+   "daytimeWaitPct": 16,
+   "walkingPct": 67,
    "curve": [
     {
      "day": 0,
-     "food": 6,
-     "wood": 3,
+     "food": 1,
+     "wood": 6,
      "stone": 1,
      "scrap": 0,
      "walls": 0,
      "hp": 100,
-     "hunger": 20
+     "hunger": 62
     },
     {
      "day": 1,
-     "food": 12,
-     "wood": 15,
+     "food": 10,
+     "wood": 6,
      "stone": 3,
-     "scrap": 2,
-     "walls": 0,
+     "scrap": 0,
+     "walls": 2,
      "hp": 100,
-     "hunger": 43
+     "hunger": 40
     },
     {
      "day": 2,
-     "food": 14,
-     "wood": 30,
-     "stone": 3,
-     "scrap": 2,
-     "walls": 0,
+     "food": 18,
+     "wood": 9,
+     "stone": 4,
+     "scrap": 0,
+     "walls": 4,
      "hp": 100,
-     "hunger": 21
+     "hunger": 63
     },
     {
      "day": 3,
-     "food": 13,
-     "wood": 30,
-     "stone": 2,
-     "scrap": 2,
-     "walls": 1,
+     "food": 18,
+     "wood": 12,
+     "stone": 1,
+     "scrap": 5,
+     "walls": 5,
      "hp": 100,
-     "hunger": 44
+     "hunger": 41
     },
     {
      "day": 4,
-     "food": 15,
-     "wood": 30,
-     "stone": 2,
-     "scrap": 2,
-     "walls": 1,
+     "food": 24,
+     "wood": 31,
+     "stone": 1,
+     "scrap": 6,
+     "walls": 5,
      "hp": 100,
-     "hunger": 22
+     "hunger": 64
     }
    ],
-   "ticksWithZeroFood": 0,
-   "zeroFoodPct": 0,
+   "ticksWithZeroFood": 7,
+   "zeroFoodPct": 1,
    "raids": 8,
-   "raidsWithLoss": 0,
-   "thefts": 4,
+   "raidsWithLoss": 4,
+   "thefts": 3,
    "minBosseHp": 100,
    "anyDeath": false,
    "pathViolations": 0,
-   "uniqueReportLines": "23/30",
-   "uniqueAfterNormalizing": "18/30"
+   "uniqueReportLines": "29/31",
+   "uniqueAfterNormalizing": "27/31"
   },
   "303": {
    "style": "social",
    "via": "http",
    "orders": 18,
+   "noopOrders": 1,
+   "refusedOrders": 1,
+   "stubbornDelays": 0,
    "threadAnswers": 4,
    "threadsIgnored": 0,
    "ordersPerDay": [
@@ -254,114 +275,125 @@
     4
    ],
    "decisionsPerDay": 4.5,
-   "reportLines": 31,
-   "quietLines": 2,
+   "reportLines": 30,
+   "quietLines": 1,
+   "reportsWithProgress": "6/9",
    "offerLines": 5,
-   "surprisingLines": 24,
-   "surprisingTracedToPlayerChoice": 4,
-   "surprisingTracedToWorldState": 15,
-   "surprisingGenericCause": 5,
+   "surprisingLines": 18,
+   "surprisingTracedToPlayerChoice": 5,
+   "surprisingTracedToWorldState": 13,
+   "surprisingGenericCause": 0,
    "lineKinds": {
-    "quiet": 2,
+    "quiet": 1,
     "thread": 9,
-    "good": 8,
-    "raid": 7,
-    "theft": 4,
+    "goal": 6,
+    "decision": 1,
+    "good": 4,
+    "raid": 6,
+    "theft": 2,
     "caravan": 1
    },
    "threadOutcomes": [
-    "Mira: accept -> Mira gav mig 2 mat och ett tips om Grim för 1 ved eftersom jag accepterade. Jag gillar inte att betala!",
-    "Sten: accept -> Sten fick 1 sten och lovade hjälpa mig eftersom jag accepterade.",
-    "Viktor: accept -> Viktor räknade skulden som betald eftersom jag pratade med honom.",
-    "Mira: accept -> Mira gav mig 2 mat och ett tips om Grim för 1 ved eftersom jag accepterade. Jag gillar inte att betala!"
+    "Viktor: refuse -> I sent Viktor away because you did not trust his scale.",
+    "Viktor: accept -> Viktor took 1 food as a fee because nobody answered him.",
+    "Bosse: repair -> I reinforced the wall because I prepared for the storm.",
+    "Scout: trade -> The scout traded 3 food for 2 wood because I accepted the exchange."
    ],
    "caravan": {
     "outcome": "partial",
     "foodHave": 10,
     "foodNeeded": 10,
-    "goodsHave": 3,
+    "goodsHave": 4,
     "goodsNeeded": 6,
-    "reward": "Frön och en skuld"
+    "reward": "Seeds and a debt"
    },
    "bosseActionTicks": {
-    "null": 164,
-    "walk_to": 300,
-    "chop_wood": 18,
-    "fish": 1,
-    "wait": 84,
-    "sleep": 10
+    "walk_to": 325,
+    "null": 137,
+    "fish": 4,
+    "repair_wall": 8,
+    "chop_wood": 14,
+    "sleep": 35,
+    "scavenge": 2,
+    "wait": 50,
+    "craft_axe": 2
    },
-   "idleOrWaitPct": 43,
-   "noPlanPct": 38,
-   "daytimeWaitPct": 34,
-   "walkingPct": 52,
+   "stuckPct": 21,
+   "waitPct": 9,
+   "idleOrWaitPct": 32,
+   "noPlanPct": 40,
+   "daytimeWaitPct": 32,
+   "walkingPct": 56,
    "curve": [
     {
      "day": 0,
-     "food": 6,
-     "wood": 3,
+     "food": 1,
+     "wood": 6,
      "stone": 1,
      "scrap": 0,
      "walls": 0,
      "hp": 100,
-     "hunger": 20
+     "hunger": 62
     },
     {
      "day": 1,
-     "food": 8,
-     "wood": 16,
+     "food": 6,
+     "wood": 6,
      "stone": 1,
      "scrap": 0,
-     "walls": 0,
+     "walls": 4,
      "hp": 100,
-     "hunger": 43
+     "hunger": 40
     },
     {
      "day": 2,
-     "food": 11,
-     "wood": 30,
-     "stone": 0,
+     "food": 16,
+     "wood": 18,
+     "stone": 1,
      "scrap": 0,
-     "walls": 0,
+     "walls": 4,
      "hp": 100,
-     "hunger": 66
+     "hunger": 63
     },
     {
      "day": 3,
-     "food": 10,
-     "wood": 30,
-     "stone": 0,
+     "food": 14,
+     "wood": 20,
+     "stone": 1,
      "scrap": 0,
-     "walls": 0,
+     "walls": 5,
      "hp": 100,
-     "hunger": 44
+     "hunger": 41
     },
     {
      "day": 4,
-     "food": 11,
-     "wood": 30,
+     "food": 16,
+     "wood": 21,
      "stone": 0,
-     "scrap": 0,
-     "walls": 0,
+     "scrap": 1,
+     "walls": 4,
      "hp": 100,
-     "hunger": 22
+     "hunger": 64
     }
    ],
    "ticksWithZeroFood": 0,
    "zeroFoodPct": 0,
-   "raids": 10,
-   "raidsWithLoss": 1,
+   "raids": 6,
+   "raidsWithLoss": 0,
    "thefts": 4,
    "minBosseHp": 100,
    "anyDeath": false,
    "pathViolations": 0,
-   "uniqueReportLines": "24/31",
-   "uniqueAfterNormalizing": "18/31"
+   "uniqueReportLines": "28/30",
+   "uniqueAfterNormalizing": "24/30"
   },
   "404": {
    "style": "ignorer",
    "via": "http",
    "orders": 1,
+   "noopOrders": 0,
+   "refusedOrders": 0,
+   "stubbornDelays": 0,
    "threadAnswers": 0,
    "threadsIgnored": 4,
    "ordersPerDay": [
@@ -371,114 +403,126 @@
     0
    ],
    "decisionsPerDay": 0.3,
-   "reportLines": 19,
-   "quietLines": 2,
+   "reportLines": 17,
+   "quietLines": 1,
+   "reportsWithProgress": "3/5",
    "offerLines": 5,
-   "surprisingLines": 12,
-   "surprisingTracedToPlayerChoice": 4,
-   "surprisingTracedToWorldState": 6,
-   "surprisingGenericCause": 2,
+   "surprisingLines": 8,
+   "surprisingTracedToPlayerChoice": 3,
+   "surprisingTracedToWorldState": 5,
+   "surprisingGenericCause": 0,
    "lineKinds": {
-    "quiet": 2,
-    "thread": 9,
-    "theft": 2,
-    "good": 3,
-    "raid": 2,
+    "quiet": 1,
+    "thread": 7,
+    "goal": 3,
+    "decision": 1,
+    "raid": 4,
     "caravan": 1
    },
    "threadOutcomes": [
-    "Mira: ignore -> Mira gick till Grim och risken för räd ökade eftersom jag inte svarade på affären.",
-    "Sten: ignore -> Sten svalnade eftersom jag inte svarade.",
-    "Viktor: ignore -> Viktor höjde priset på nästa affär eftersom jag inte svarade.",
-    "Mira: ignore -> Mira gick till Grim och risken för räd ökade eftersom jag inte svarade på affären."
+    "Viktor: ignore -> Viktor left at dusk because nobody answered him.",
+    "Viktor: ignore -> I ignored viktor is back; the situation cost whatever supplies were available.",
+    "Viktor: ignore -> Viktor charged 1 wood for the walk because I did not answer.",
+    "Sten: ignore -> I ignored sten’s lookout idea; the situation cost whatever supplies were available."
    ],
    "caravan": {
-    "outcome": "missed",
-    "foodHave": 0,
+    "outcome": "partial",
+    "foodHave": 6,
     "foodNeeded": 10,
     "goodsHave": 3,
     "goodsNeeded": 6,
-    "reward": "Ingen belöning"
+    "reward": "Seeds and a debt"
    },
    "bosseActionTicks": {
-    "null": 248,
-    "walk_to": 90,
-    "chop_wood": 17,
-    "build_wall": 5,
-    "wait": 207,
-    "sleep": 10
+    "walk_to": 286,
+    "null": 142,
+    "fish": 2,
+    "chop_wood": 18,
+    "build_wall": 10,
+    "repair_wall": 6,
+    "sleep": 40,
+    "scavenge": 2,
+    "wait": 57,
+    "mine_stone": 6,
+    "craft_axe": 2,
+    "upgrade_cabin": 6
    },
-   "idleOrWaitPct": 79,
-   "noPlanPct": 81,
-   "daytimeWaitPct": 80,
-   "walkingPct": 16,
+   "stuckPct": 22,
+   "waitPct": 10,
+   "idleOrWaitPct": 34,
+   "noPlanPct": 49,
+   "daytimeWaitPct": 20,
+   "walkingPct": 50,
    "curve": [
     {
      "day": 0,
-     "food": 6,
-     "wood": 3,
+     "food": 1,
+     "wood": 6,
      "stone": 1,
      "scrap": 0,
      "walls": 0,
      "hp": 100,
-     "hunger": 20
+     "hunger": 62
     },
     {
      "day": 1,
-     "food": 5,
-     "wood": 30,
+     "food": 4,
+     "wood": 13,
      "stone": 0,
      "scrap": 0,
-     "walls": 1,
+     "walls": 4,
      "hp": 100,
-     "hunger": 43
+     "hunger": 40
     },
     {
      "day": 2,
-     "food": 2,
-     "wood": 30,
+     "food": 9,
+     "wood": 19,
      "stone": 0,
      "scrap": 0,
-     "walls": 1,
+     "walls": 4,
      "hp": 100,
-     "hunger": 66
+     "hunger": 63
     },
     {
      "day": 3,
-     "food": 0,
-     "wood": 29,
-     "stone": 0,
+     "food": 7,
+     "wood": 18,
+     "stone": 3,
      "scrap": 0,
-     "walls": 0,
+     "walls": 5,
      "hp": 100,
-     "hunger": 100
+     "hunger": 41
     },
     {
      "day": 4,
-     "food": 0,
-     "wood": 30,
+     "food": 6,
+     "wood": 29,
      "stone": 0,
      "scrap": 0,
-     "walls": 0,
-     "hp": 83,
-     "hunger": 100
+     "walls": 5,
+     "hp": 100,
+     "hunger": 64
     }
    ],
-   "ticksWithZeroFood": 211,
-   "zeroFoodPct": 37,
-   "raids": 9,
-   "raidsWithLoss": 6,
-   "thefts": 2,
-   "minBosseHp": 82.71999999999935,
+   "ticksWithZeroFood": 0,
+   "zeroFoodPct": 0,
+   "raids": 8,
+   "raidsWithLoss": 4,
+   "thefts": 1,
+   "minBosseHp": 100,
    "anyDeath": false,
    "pathViolations": 0,
-   "uniqueReportLines": "17/19",
-   "uniqueAfterNormalizing": "14/19"
+   "uniqueReportLines": "17/17",
+   "uniqueAfterNormalizing": "16/17"
   },
   "505": {
    "style": "offline-mcp",
    "via": "mcp",
    "orders": 10,
+   "noopOrders": 0,
+   "refusedOrders": 0,
+   "stubbornDelays": 0,
    "threadAnswers": 3,
    "threadsIgnored": 0,
    "ordersPerDay": [
@@ -488,145 +532,156 @@
     2
    ],
    "decisionsPerDay": 2.5,
-   "reportLines": 13,
-   "quietLines": 3,
-   "offerLines": 3,
-   "surprisingLines": 7,
+   "reportLines": 12,
+   "quietLines": 1,
+   "reportsWithProgress": "2/4",
+   "offerLines": 4,
+   "surprisingLines": 5,
    "surprisingTracedToPlayerChoice": 1,
-   "surprisingTracedToWorldState": 6,
+   "surprisingTracedToWorldState": 4,
    "surprisingGenericCause": 0,
    "lineKinds": {
-    "quiet": 3,
-    "thread": 4,
-    "raid": 5,
-    "theft": 1
+    "quiet": 1,
+    "thread": 5,
+    "goal": 2,
+    "decision": 1,
+    "raid": 2,
+    "caravan": 1
    },
    "threadOutcomes": [
-    "Mira: ignore -> Mira gick till Grim och risken för räd ökade eftersom jag inte svarade på affären.",
-    "Viktor: ignore -> Viktor höjde priset på nästa affär eftersom jag inte svarade."
+    "Viktor: refuse -> I sent Viktor away because you did not trust his scale.",
+    "Guard: ignore -> The guard took 1 food as a toll because I did not answer.",
+    "Sten: help -> I could not give sten food because I lacked the supplies; the opportunity passed."
    ],
    "caravan": {
-    "outcome": "missed",
-    "foodHave": 0,
+    "outcome": "partial",
+    "foodHave": 10,
     "foodNeeded": 10,
-    "goodsHave": 3,
+    "goodsHave": 5,
     "goodsNeeded": 6,
-    "reward": "Ingen belöning"
+    "reward": "Seeds and a debt"
    },
    "bosseActionTicks": {
-    "null": 219,
-    "walk_to": 146,
-    "chop_wood": 19,
-    "build_wall": 5,
+    "walk_to": 254,
+    "null": 145,
+    "fish": 4,
+    "chop_wood": 15,
+    "build_wall": 10,
     "guard_cabin": 59,
-    "wait": 118,
-    "fish": 1,
-    "sleep": 10
+    "repair_wall": 6,
+    "scavenge": 2,
+    "sleep": 30,
+    "wait": 43,
+    "mine_stone": 4,
+    "craft_axe": 2,
+    "upgrade_cabin": 3
    },
-   "idleOrWaitPct": 58,
-   "noPlanPct": 60,
-   "daytimeWaitPct": 69,
-   "walkingPct": 25,
+   "stuckPct": 22,
+   "waitPct": 7,
+   "idleOrWaitPct": 33,
+   "noPlanPct": 44,
+   "daytimeWaitPct": 24,
+   "walkingPct": 44,
    "curve": [
     {
      "day": 0,
-     "food": 6,
-     "wood": 3,
+     "food": 1,
+     "wood": 6,
      "stone": 1,
      "scrap": 0,
      "walls": 0,
      "hp": 100,
-     "hunger": 20
+     "hunger": 62
     },
     {
      "day": 1,
-     "food": 6,
-     "wood": 8,
+     "food": 0,
+     "wood": 5,
      "stone": 0,
      "scrap": 0,
      "walls": 1,
      "hp": 100,
-     "hunger": 43
+     "hunger": 40
     },
     {
      "day": 2,
-     "food": 5,
-     "wood": 30,
+     "food": 13,
+     "wood": 7,
      "stone": 0,
-     "scrap": 0,
-     "walls": 1,
+     "scrap": 2,
+     "walls": 4,
      "hp": 100,
-     "hunger": 66
+     "hunger": 63
     },
     {
      "day": 3,
-     "food": 1,
-     "wood": 29,
+     "food": 13,
+     "wood": 19,
      "stone": 0,
-     "scrap": 0,
-     "walls": 0,
+     "scrap": 2,
+     "walls": 4,
      "hp": 100,
-     "hunger": 59
+     "hunger": 41
     },
     {
      "day": 4,
-     "food": 0,
-     "wood": 30,
+     "food": 12,
+     "wood": 18,
      "stone": 0,
-     "scrap": 0,
-     "walls": 0,
+     "scrap": 2,
+     "walls": 5,
      "hp": 100,
-     "hunger": 37
+     "hunger": 64
     }
    ],
-   "ticksWithZeroFood": 60,
-   "zeroFoodPct": 10,
-   "raids": 11,
-   "raidsWithLoss": 6,
+   "ticksWithZeroFood": 14,
+   "zeroFoodPct": 2,
+   "raids": 6,
+   "raidsWithLoss": 3,
    "thefts": 1,
    "minBosseHp": 100,
    "anyDeath": false,
    "pathViolations": 0,
-   "uniqueReportLines": "12/13",
-   "uniqueAfterNormalizing": "10/13"
+   "uniqueReportLines": "12/12",
+   "uniqueAfterNormalizing": "11/12"
   }
  },
  "topRepeatedNormalized": [
   [
-   "NPC berättade för NPC att NPC hittat # mat vid lådan",
-   13
-  ],
-  [
-   "NPC stal # mat eftersom stugan hade mat och stod obevakad.",
-   12
-  ],
-  [
-   "NPC erbjuder mat och ett tips om NPC för ved eller skrot. svara före dag # #:#.",
-   10
-  ],
-  [
-   "NPC ber om # NPC och lovar hjälp. svara före dag # #:#.",
+   "caravan: #/# food, #/# goods, #.# days left. still short: # food, # goods.",
    9
   ],
   [
-   "NPC är på väg mot stugan för att leta förråd.",
-   9
+   "things were quiet because no notable events were recorded.",
+   5
   ],
   [
-   "jag höll koll på förrådet inför karavanen eftersom det är vårt mål.",
-   8
+   "we are down to # food. NPC is at the gate with a sack: # food for # wood, he says. NPC, walking past, mutters: \"his scale runs light. count it.\" answer before day # #:#.",
+   5
   ],
   [
-   "NPC nådde stugan och tog # mat eftersom den stod obevakad.",
-   6
+   "NPC reached the cabin and took # food because it was unguarded.",
+   5
   ],
   [
-   "NPC vände vid stugan eftersom NPC försvarade den.",
-   6
+   "caravan: #/# food, #/# goods, #.# days left. still short: # goods.",
+   4
+  ],
+  [
+   "caravan: #/# food, #/# goods, # hours left. still short: # goods.",
+   4
+  ],
+  [
+   "the caravan gave me seeds and a debt because we had only # food and # goods.",
+   4
+  ],
+  [
+   "NPC stole # food because the cabin had food and was unguarded.",
+   4
   ]
  ],
  "totals": {
-  "lines": 121,
-  "uniqueNormalized": 32
+  "lines": 119,
+  "uniqueNormalized": 64
  }
 }

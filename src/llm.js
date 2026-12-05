@@ -187,10 +187,10 @@ export function fallbackOrder(text) {
   if (/upgrade|lock|chest/.test(t)) plan.push({ type: 'upgrade_cabin' });
   if (/pay.*tribute|give in|betala skatt/.test(t)) plan.push({ type: 'pay_tribute' });
   if (/talk|prata med/.test(t) && npc) plan.push({ type: 'talk_to', npc });
-  if (/wood|chop|hugg.*ved/.test(t)) {
-    plan.push({ type: 'chop_wood' }, { type: 'chop_wood' });
-  }
-  if (/fish|fiska/.test(t)) {
+  if (/wood|chop|hugg.*ved/.test(t) && !/save the wood|keep the wood|spara/.test(t)) plan.push({ type: 'chop_wood' });
+  if (/\b(store|stash|deposit|put away|unload)\b|lagra/.test(t) && !/storm/.test(t)) plan.push({ type: 'store_items' });
+  if (/(go|head|walk|return|get) (back )?(home|to the cabin)|come home|gå hem/.test(t)) plan.push({ type: 'walk_to', region: 'cabin' });
+  if (/fish|fiska|(?:collect|gather|get|find|forage for) (?:some )?food/.test(t)) {
     plan.push({ type: 'fish' });
     if (/trade|handla|ta affären/.test(t)) plan.push({ type: 'fish' });
   }
@@ -211,17 +211,15 @@ export function fallbackOrder(text) {
       ticks: /night|tonight|natten/.test(t) ? 60 : 6,
       tonight: /night|tonight|natten/.test(t),
     });
-  if (/eat/.test(t)) plan.push({ type: 'eat' });
-  if (/sleep/.test(t)) plan.push({ type: 'sleep' });
-  if (
-    !plan.length &&
-    !rules.avoid.length &&
-    !Object.keys(rules.trust).length &&
-    rules.curfew === undefined &&
-    rules.keepFood === undefined
-  )
-    plan.push({ type: 'wait' });
-  return { plan, rules };
+  if (/\beat\b|\bmeal\b/.test(t)) plan.push({ type: 'eat' });
+  if (/sleep|\brest\b|\bnap\b/.test(t)) plan.push({ type: 'sleep' });
+  if (/\b(wait|hold on|do nothing|stay put|relax)\b/.test(t)) plan.push({ type: 'wait' });
+  // collapse consecutive identical steps ("chop wood and chop wood")
+  plan = plan.filter((s, i) => !(i && JSON.stringify(s) === JSON.stringify(plan[i - 1])));
+  const understood =
+    plan.length || rules.avoid.length || Object.keys(rules.trust).length || rules.curfew !== undefined || rules.keepFood !== undefined;
+  // Nothing recognised: say so (world.js replies honestly) instead of silently queueing a wait.
+  return understood ? { plan, rules } : { plan, rules, unknown: true };
 }
 export async function llmNightPlan(text) {
   const r = await call('nightplan', text);
@@ -342,9 +340,14 @@ export function reportValidation(text, fact) {
 }
 export function validReport(text, fact) { return reportValidation(text, fact) === null; }
 export let reportDiagnostics = [];
-export async function report(events) {
+// Novelty (issue D): a line that already ran in a recent report loses ranking to something the player has not read.
+const lineKey = (e) => String(e.text || e.sv || '').toLowerCase().replace(/day \d+ \d\d:\d\d/g, 'day').replace(/\d+/g, '#');
+const SEEN_TTL = 432; // three in-game days
+export async function report(events, limit = 4, ctx = {}) {
   reportDiagnostics = [];
-  const rank = { death: 8, winter: 6, plan: 6, forecast: 0, caravan: 5, raid: 4, theft: 4, thread: 3, goal: 3, skill: 3, consequence: 3, trait: 1 };
+  const seen = ctx.seen || {}, now = ctx.tick ?? 0;
+  const novelty = (e) => { const s = seen[lineKey(e)]; return s && now - s.tick <= SEEN_TTL ? s.n : 0; };
+  const rank = { death: 8, decision: 7, winter: 6, plan: 6, forecast: 0, caravan: 5, raid: 4, theft: 4, thread: 3, goal: 3, skill: 3, consequence: 3, trait: 1 };
   const seenText = new Set();
   const candidates = mergeSkillEvents(events).filter((e) => {
     const t = e.text || e.sv;
@@ -354,16 +357,20 @@ export async function report(events) {
   });
   // short report: the 4 most meaningful moments, shown in time order
   const notable = candidates
-    .map((e, i) => ({ e, i, r: rank[e.kind] ?? 2 }))
+    .map((e, i) => ({ e, i, r: (rank[e.kind] ?? 2) * 3 - Math.min(novelty(e), 4) * 4 }))
     .sort((a, b) => b.r - a.r || b.i - a.i)
-    .slice(0, 4)
+    .filter((x, i, all) => all.findIndex((y) => lineKey(y.e) === lineKey(x.e)) === i) // one line per phrasing
+    .slice(0, limit)
     .sort((a, b) => a.i - b.i)
     .map((x) => x.e);
+  for (const e of notable) {
+    const k = lineKey(e);
+    seen[k] = { n: novelty(e) + 1, tick: now };
+  }
   const facts = notable.map((e, id) => ({ id, text: e.text || e.sv, because: typeof e.because === 'string' ? e.because : e.because?.text || e.because?.what || '', kind: e.kind === 'theft' || /stole|theft/i.test(e.what || '') ? 'theft' : e.kind || 'good', tick: e.tick, where: e.where }));
-  const lines = facts.map((f) => ({ text: f.text, because: f.because, kind: ['raid','theft','good','thread','caravan','plan','winter','death'].includes(f.kind) ? f.kind : 'good', source: 'template', tick: f.tick, where: f.where }));
+  const lines = facts.map((f) => ({ text: f.text, because: f.because, kind: ['raid','theft','good','thread','caravan','plan','winter','death','decision'].includes(f.kind) ? f.kind : 'good', source: 'template', tick: f.tick, where: f.where }));
   if (!lines.length) lines.push({text: 'Things were quiet because no notable events were recorded.', because: 'no notable events were recorded', kind:'quiet', source:'template'});
-  if (lines.length < 2) lines.push({text: 'I kept an eye on the caravan goal because it is our next task.', because:'the caravan goal', kind:'quiet', source:'template'});
-  const exact = ['plan', 'winter', 'death'];
+  const exact = ['plan', 'winter', 'death', 'decision'];
   const llmFacts = facts.filter((f) => !exact.includes(f.kind));
   const result = llmFacts.length ? await call('report', JSON.stringify({facts: llmFacts.map(({id,text,because,kind}) => ({id,text,because,kind}))})) : null;
   for (const f of facts) {

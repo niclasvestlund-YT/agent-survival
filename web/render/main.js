@@ -647,9 +647,10 @@ function hud() {
       ? `<div class="season died"><h3>Bosse has died</h3><div>${esc(se.eulogy?.text || '')}</div><button class="btn" data-newseason>Start a new season</button></div>`
       : `<div class="season won"><h3>You survived the winter</h3><div>Score <strong>${se.score}</strong> (${Object.entries(se.parts || {}).map(([k, v]) => `${esc(k)} ${v}`).join(', ')})</div><button class="btn" data-newseason>Start a new season</button></div>`;
   } else if (w.winter) {
-    const n = Math.min(3, Math.floor((w.tick - w.winter.startTick) / 144) + 1);
+    const n = Math.min(w.winter.total || 5, Math.floor((w.tick - w.winter.startTick) / 144) + 1);
     const st = w.cabin?.storage || {}, b0 = w.actors[0].inventory;
-    h += `<div class="season"><h3>Winter, night ${n} of 3</h3><small>Each cold night burns 3 wood and 2 food. Wood ${(st.wood || 0) + b0.wood}, food ${(st.food || 0) + (st.fish || 0) + b0.food + b0.fish}, wall ${w.cabin?.walls || 0}. Fields are frozen.</small></div>`;
+    const nd = { wood: 10 + 4 * n, food: 3 + n, wall: Math.min(5, 1 + n) };
+    h += `<div class="season"><h3>Winter, night ${n} of ${w.winter.total || 5}</h3><small>Tonight the cold burns ${nd.wood} wood and ${nd.food} food, and needs wall level ${nd.wall}. We have wood ${(st.wood || 0) + b0.wood}, food ${(st.food || 0) + (st.fish || 0) + b0.food + b0.fish}, wall ${w.cabin?.walls || 0}. The lake is frozen and the axe is slow. It gets worse every night.</small></div>`;
   }
   h += hPrev;
   if (w.thread) h += threadCard(w.thread, w.tick);
@@ -690,6 +691,14 @@ function hud() {
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function renderChat() {
+  // First minute: Bosse introduces himself in the chat, no tutorial wall.
+  const introKey = world?.fn?.id;
+  if (world?.intro?.length && introKey && localStorage.getItem('artIntro') !== introKey) {
+    localStorage.setItem('artIntro', introKey);
+    chat.length = 0;
+    world.intro.forEach((t) => chat.push({ k: 'bosse', text: t }));
+    bubble = { text: world.intro[1], at: Date.now() };
+  }
   if (!chat.length)
     chat.push({
       k: 'world',

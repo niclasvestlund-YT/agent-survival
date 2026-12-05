@@ -46,7 +46,8 @@ test('plan breaks: wrong side, says why', async () => {
 });
 test('plan holds by fleeing when outnumbered as ordered', async () => {
   const w = await night({ plan: 'guard north side, flee if Grim brings 3+', raid: { side: 'north', size: 3 }, grudge: 2 });
-  assert.match(verdict(w).text, /^Your plan held: 3 raiders came, so Bosse fled to the forest as ordered/);
+  assert.match(verdict(w).text, /^Your plan partly held: 3 raiders came from the north, so Bosse fled as ordered and was unharmed, but we lost/);
+  assert.equal(w.lastVerdict.grade, 'partly');
   assert.equal(w.actors[0].hp, 100);
 });
 test('plan breaks when outnumbered with no flee rule', async () => {
@@ -54,9 +55,10 @@ test('plan breaks when outnumbered with no flee rule', async () => {
   assert.match(verdict(w).text, /^Plan broke because 3 raiders outnumbered Bosse/);
   assert.ok(w.actors[0].hp < 100);
 });
-test('temperament: afraid of Grim flees one raider early and the report says so', async () => {
+test('temperament: afraid of Grim flees early and the plan is reported as broken, honestly', async () => {
   const w = await night({ plan: 'guard north side, flee if 3+ come', raid: { side: 'north', size: 2 }, grudge: 1 });
-  assert.match(verdict(w).text, /fled to the forest as ordered.*afraid of Grim/);
+  assert.match(verdict(w).text, /^Plan broke because Bosse is afraid of Grim: he ran from 2 raiders although your rule said flee at 3\+/);
+  assert.equal(w.lastVerdict.grade, 'broke');
 });
 test('quiet night still gets a plain verdict', async () => {
   const w = await night({ plan: 'guard south side every night', raid: null });

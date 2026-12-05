@@ -103,7 +103,7 @@ dialog::backdrop{background:#0a0805b0}
 #eventControls label{display:inline-flex;align-items:center;gap:4px} #eventControls input{accent-color:#e9a23b}
 #showEvent{margin-left:6px} #toast{top:140px;z-index:4;max-width:min(90vw,520px);text-align:center;white-space:normal}
 #replayBar{left:50%;bottom:22px;transform:translateX(-50%);z-index:5;max-width:90vw;display:flex;align-items:center;gap:8px} #replayBar[hidden]{display:none}
-#dilemmaBanner{left:50%;top:155px;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));z-index:2;max-height:38vh;overflow:auto}
+#dilemmaBanner{left:50%;top:155px;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));z-index:2;max-height:min(60vh,calc(100vh - 250px));overflow:auto}
 #dilemmaBanner[hidden]{display:none} #quest .dilemma{display:none}
 .dilemma strong{display:block;color:#ffd34d;font-size:19px;margin-bottom:4px} .dilemma small{display:block;color:#cdb994;margin-top:3px}
 .dilemma .opts{display:flex;flex-direction:column;gap:4px;margin:6px 0}.dilemma .opts button{text-align:left;border:2px solid #735336;background:#292016;color:#9fd4ff;padding:3px 6px}.dilemma .opts button small{color:#cdb994}

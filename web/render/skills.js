@@ -77,7 +77,7 @@ function renderNight(w) {
   nightKey = key;
   $('#nightCur').textContent = np ? np.summary : 'No plan yet. Bosse sleeps and does chores at night.';
   $('#nightSigns').innerHTML = fc ? `<span class="warn">Tonight's signs: ${fc.size} set${fc.size > 1 ? 's' : ''} of tracks from the ${esc(fc.side)}.</span>` : '';
-  $('#nightVerdict').innerHTML = v ? `<span class="${v.held ? 'good' : 'bad'}">${esc(v.text)}</span>` : '';
+  $('#nightVerdict').innerHTML = v ? `<span class="${v.held ? 'good' : v.grade === 'partly' ? 'mid' : 'bad'}">${esc(v.text)}</span>` : '';
 }
 export function renderSkills(w) {
   renderNight(w);

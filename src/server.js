@@ -9,14 +9,19 @@ import { load, save, order, readReport, catchup } from './world.js';
 import { tick, clock } from './sim.js';
 import { usageView } from './usage.js';
 import { guard } from './auth.js';
+import { tickMs, freezeMs, paceView } from './pace.js';
 let world = load();
 catchup(world, Date.now() - (world.lastSeen || Date.now()));
 save(world);
-let rate = Math.max(100, Number(process.env.TICK_MS) || 5000);
-setInterval(() => {
-  tick(world);
-  save(world);
-}, rate);
+world.lastVisit ||= Date.now();
+const touch = () => (world.lastVisit = Date.now());
+(function loop() {
+  if (Date.now() - (world.lastVisit || 0) < freezeMs()) {
+    tick(world);
+    save(world);
+  }
+  setTimeout(loop, tickMs(world.tick));
+})();
 const json = (res, x, status = 200) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(x));
@@ -42,7 +47,7 @@ function mcp() {
   s.registerTool(
     'status',
     { description: "World status, including Bosse's usage (shared brain-power pool: orders cost 1, teaching a skill 3, a night plan 3; refills at midnight)" },
-    wrap(() => ({ ...world, usageStatus: usageView(world) })),
+    wrap(() => ({ ...world, usageStatus: usageView(world), pace: paceView(world) })),
   );
   s.registerTool('look_around', { description: 'Look around' }, wrap(look));
   s.registerTool(
@@ -118,6 +123,7 @@ http
     guard(async (req, res) => {
       try {
         let u = new URL(req.url, 'http://localhost');
+        if (u.pathname.startsWith('/api/') || u.pathname === '/mcp') touch();
         if (u.pathname === '/mcp') {
           let server = mcp(),
             transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -129,7 +135,7 @@ http
           await transport.handleRequest(req, res);
           return;
         }
-        if (u.pathname === '/api/state' && req.method === 'GET') return json(res, world);
+        if (u.pathname === '/api/state' && req.method === 'GET') return json(res, { ...world, pace: paceView(world) });
         if (u.pathname === '/api/look' && req.method === 'GET') return json(res, look());
         if (u.pathname === '/api/report' && req.method === 'GET') {
           let r = await readReport(world);

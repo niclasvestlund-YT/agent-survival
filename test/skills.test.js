@@ -28,6 +28,7 @@ test('skill fires on its trigger while away, gains are reported, practice rises'
   const r = await teachSkill(w, { text: LAKE });
   assert.ok(r.ok, JSON.stringify(r));
   const b = w.actors[0];
+  w.skills[0].grumbled = true; // skip the stubborn first-use grumble (covered by its own test); skills outrank the default routine
   w.cabin.storage.food = 0; w.cabin.storage.fish = 0;
   w.tick = 48; // daylight
   tick(w, 400);
@@ -65,6 +66,7 @@ test('usage: orders, skills and MCP share one pool; skills cost more but run fre
   assert.equal(w.usage.left, max - 3, 'teaching costs 3');
   assert.equal(r1.usage.left, max - 3);
   const before = w.usage.left;
+  w.skills[0].grumbled = true;
   w.cabin.storage.food = 0; w.cabin.storage.fish = 0; w.tick = 40;
   tick(w, 90);
   assert.ok(w.skills[0].uses >= 1, 'skill ran');

@@ -1,9 +1,14 @@
 import { t as translate } from './i18n.js';
-import { pickDilemma, optionFor, definition } from './dilemmas.js';
+import { optionFor, definition } from './dilemmas.js';
+import { pickDilemma } from './dilemmaPick.js';
 // The only module that mutates game state. All randomness comes from state.rng.
 import { worldGrid, findPath, nearestWalkable } from './path.js';
 import { refreshUsage } from './usage.js';
-import { seasonStep } from './winter.js';
+import { bosseRoutine } from './routine.js';
+import { laterFor } from './followups.js';
+import { seasonStep, chopYield, fishYield } from './winter.js';
+import { nextRaid, recordRaid, morning as threatMorning } from './threat.js';
+import { fnInit, fnStep, fnResolve, fnFollowup } from './firstnight.js';
 import { POST, describePlan } from './nightplan.js';
 import { gridFor, buildKey, sideOf, wallsOnSide, trapOnSide, smashWall, harvestFields, ensureBuild } from './build.js';
 let curW = null;
@@ -79,7 +84,7 @@ export function createWorld(seed = 42) {
     lastReadTick: 48,
     lastSeen: Date.now(),
   };
-  createDilemma(w);
+  createDilemma(w, fnInit(w));
   return ensureState(w);
 }
 const rand = (w) => (w.rng = (Math.imul(w.rng, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -230,9 +235,9 @@ function start(w, a, step) {
     a.name === 'Bosse' &&
     planActive(w) &&
     a.energy >= 20 &&
-    !['sleep', 'eat', 'guard_cabin', 'hide', 'wait'].includes(step.type)
+    !['sleep', 'eat', 'guard_cabin', 'hide'].includes(step.type)
   ) {
-    a.plan.unshift(step);
+    if (step.type !== 'wait') a.plan.unshift(step); // an idle wait is simply replaced by the guard duty
     step = w.nightFled
       ? { type: 'hide' }
       : { type: 'guard_cabin', tonight: true, post: w.nightPlan.side, ticks: 6 };
@@ -325,13 +330,13 @@ function complete(w, a, s) {
     n = w.actors.find((x) => x.name.toLowerCase() === s.npc?.toLowerCase());
   switch (s.type) {
     case 'chop_wood':
-      i.wood += a.stoneAxe ? 6 : a.axe ? 4 : 2;
+      i.wood += chopYield(w, a.stoneAxe ? 6 : a.axe ? 4 : 2);
       break;
     case 'mine_stone':
       i.stone += 2;
       break;
     case 'fish':
-      if (rand(w) < 0.9) i.fish += 5;
+      i.fish += fishYield(w, rand(w));
       break;
     case 'scavenge': {
       let poi = w.pois?.find((p) => p.amount > 0 && dist(a, p) <= 5);
@@ -590,20 +595,7 @@ function routine(w, a) {
   )
     return { type: 'eat' };
   if (a.energy < 20 || (night(w.tick) && a.energy < 55 && !(a.name === 'Bosse' && planActive(w)))) return { type: 'sleep' };
-  if (a.name === 'Bosse')
-    return {
-      type:
-        a.rules.curfew && night(w.tick)
-          ? near(a, regions.cabin)
-            ? 'wait'
-            : 'walk_to'
-          : a.inventory.wood >= 4 && w.cabin.storage.wood < (w.cabin.chest ? 30 : 20)
-            ? 'store_items'
-            : a.inventory.wood >= 10
-              ? 'wait'
-              : 'chop_wood',
-      region: 'cabin',
-    };
+  if (a.name === 'Bosse') return bosseRoutine(w, a, { near, regions, night, planActive });
   if (a.name === 'Viktor') return { type: night(w.tick) ? 'wait' : 'fish' };
   if (a.name === 'Mira') {
     let hour = w.tick % 144;
@@ -666,6 +658,7 @@ function updateGoal(w) {
   g.goodsTotal = goodsRaw;
   g.foodHave = Math.min(g.foodNeeded, foodRaw);
   g.goodsHave = Math.min(g.goodsNeeded, goodsRaw);
+  g.progress = g.status === 'waiting' ? caravanProgress(w, g) : null;
   if (g.next) {
     g.next.have = { food: foodRaw, firewood: b.wood + c.wood, wallLevel: w.cabin.walls };
     w.nextGoal = g.next;
@@ -835,12 +828,12 @@ function finishSkillRun(w, a, s) {
 }
 // ---------- raids and the night plan ----------
 function planRaid(w) {
+  if (w.raidHold && w.tick < w.raidHold)
+    return (w.raidPlan = { tick: w.tick, held: true, holdWhy: w.raidHoldWhy || 'a truce is in force', holdText: `Grim held back from raiding tonight because ${w.raidHoldWhy || 'a truce is in force'}.` });
   if (w.title?.path === 'thief' && w.rep.notoriety >= 3 && w.grudge === 0 && rand(w) < 0.5)
     return (w.raidPlan = { tick: w.tick, held: true });
-  const raid = w.grudge > 0 || rand(w) < 0.6;
-  const side = ['north', 'east', 'east', 'south', 'south', 'west'][Math.floor(rand(w) * 6)];
-  const size = 1 + (w.grudge > 0 ? 1 : 0) + (w.grudge > 1 ? 1 : 0);
-  return (w.raidPlan = { tick: w.tick, raid, side, size });
+  const r = nextRaid(w, () => rand(w), w.nightPlan?.side);
+  return (w.raidPlan = { tick: w.tick, ...r });
 }
 function takeLoss(w, n) {
   const losses = {};
@@ -853,6 +846,7 @@ function takeLoss(w, n) {
   return losses;
 }
 const lossText = (l) => Object.entries(l).map(([k, v]) => `${v} ${k}`).join(' and ') || 'nothing';
+const onDuty = (w, b) => b.action?.type === 'guard_cabin' || (planActive(w) && !b.action && !w.nightFled && !!w.nightPlan);
 function resolveRaid(w, leader, rp) {
   const b = w.actors[0];
   const size = w.raidSize || rp.size || 1;
@@ -862,8 +856,9 @@ function resolveRaid(w, leader, rp) {
     r.raiding = false;
     r.action = null;
   }
-  const guarding = b.action?.type === 'guard_cabin' && dist(b, regionsObj('cabin')) <= 4;
-  const post = guarding ? b.action.post || 'cabin' : null;
+  // The tick between two 6-tick guard shifts has no action; he is still on duty then (same rule in nightWatch).
+  const guarding = onDuty(w, b) && dist(b, regionsObj('cabin')) <= 4;
+  const post = guarding ? b.action?.post || (b.action ? 'cabin' : w.nightPlan?.side || 'cabin') : null;
   const fled = !!w.nightFled;
   const trap = trapOnSide(w, side);
   const nWalls = wallsOnSide(w, side).length;
@@ -909,7 +904,8 @@ function resolveRaid(w, leader, rp) {
     w.grudge++;
     w.grudgeOrigin = { what: 'the raid was stopped' };
   }
-  w.lastRaid = { tick: w.tick, side, size, outcome, why, losses, hp };
+  w.lastRaid = { tick: w.tick, side, size, outcome, why, losses, hp, reason: rp.reason };
+  recordRaid(w, outcome, side, size, post);
   if (w.nightStats) w.nightStats.raid = w.lastRaid;
   log(w, leader.name, ['defended', 'trapped', 'walled'].includes(outcome) ? 'turned back at the guarded cabin' : 'raided the cabin', leader, {
     kind: 'raid',
@@ -928,7 +924,7 @@ function nightWatch(w) {
     const s = w.nightStats;
     s.total++;
     const at = POST[w.nightPlan.side];
-    const guarding = b.action?.type === 'guard_cabin';
+    const guarding = onDuty(w, b);
     const onPost =
       !!w.nightFled || (guarding && (!at || (b.x === at[0] && b.y === at[1]) || w.nightPlan.side === 'cabin'));
     if (onPost) s.onPost++;
@@ -943,6 +939,7 @@ function nightWatch(w) {
         text: `${h.n} field${h.n > 1 ? 's' : ''} yielded ${h.food} food because you planted ${h.n > 1 ? 'them' : 'it'} near the cabin.`,
       });
     if (w.nightStats && w.nightStats.total > 6) writeVerdict(w);
+    threatMorning(w);
     w.nightStats = null;
     w.nightFled = null;
     w.raidForecast = null;
@@ -955,6 +952,7 @@ function writeVerdict(w) {
     r = s.raid;
   const post = p.side === 'cabin' ? 'the cabin' : `the ${p.side} side`;
   let held = true,
+    partly = false,
     text,
     why;
   if (r) {
@@ -968,9 +966,18 @@ function writeVerdict(w) {
       why = `a trap on the ${r.side} side caught them`;
       text = `Your plan held: a trap on the ${r.side} side turned the raid back.`;
     } else if (r.outcome === 'fled') {
-      const bent = w.nightFled?.bent;
-      why = `${r.size} raiders came and your rule said flee at ${p.fleeAt}+`;
-      text = `Your plan held: ${r.size} raiders came, so Bosse fled to the forest as ordered. We lost ${lossText(r.losses)} but he was unharmed.${bent ? ' He fled a raider early because he is afraid of Grim.' : ''}`;
+      if (r.size < p.fleeAt) {
+        held = false;
+        why = `he is afraid of Grim and ran from ${r.size} raiders although your rule said flee at ${p.fleeAt}+`;
+        text = `Plan broke because Bosse is afraid of Grim: he ran from ${r.size} raider${r.size > 1 ? 's' : ''} although your rule said flee at ${p.fleeAt}+. We lost ${lossText(r.losses)}.`;
+      } else {
+        held = false;
+        partly = true;
+        why = `${r.size} raiders came, your rule said flee at ${p.fleeAt}+, and the stores paid for it`;
+        const run = (w.threat?.history || []).slice().reverse().findIndex((h) => h.outcome !== 'fled');
+        const streak = run === -1 ? (w.threat?.history || []).length : run;
+        text = `Your plan partly held: ${r.size} raiders came from the ${r.side}, so Bosse fled as ordered and was unharmed, but we lost ${lossText(r.losses)}.${streak >= 2 ? ` That is ${streak} nights in a row of running; ${r.reason ? r.reason.charAt(0).toLowerCase() + r.reason.slice(1) : 'Grim is learning'}.` : r.reason ? ` ${r.reason}.` : ''}`;
+      }
     } else if (r.outcome === 'wrongside') {
       held = false;
       why = r.why;
@@ -987,17 +994,29 @@ function writeVerdict(w) {
   } else if (s.onPost / s.total >= 0.6) {
     why = 'no raiders came and Bosse kept his post';
     text = `Your plan held: Bosse watched ${post} all night and nothing came.`;
+  } else if (s.onPost / s.total >= 0.3) {
+    held = false;
+    partly = true;
+    why = `no raiders came, but Bosse only kept his post for ${s.onPost} of ${s.total} night hours`;
+    text = `Your plan partly held: nothing came, but Bosse only watched ${post} for ${s.onPost} of ${s.total} night hours.`;
   } else {
     held = false;
     why = s.why ? `${s.why} and left his post after ${s.onPost} of ${s.total} night hours` : `he only kept his post for ${s.onPost} of ${s.total} night hours`;
     text = `Plan broke because ${why}.`;
   }
-  w.lastVerdict = { tick: w.tick, held, text, why };
-  log(w, 'Bosse', held ? 'night plan held' : 'night plan broke', regionsObj('cabin'), {
+  w.lastVerdict = { tick: w.tick, held, grade: held ? 'held' : partly ? 'partly' : 'broke', text, why };
+  log(w, 'Bosse', held ? 'night plan held' : partly ? 'night plan partly held' : 'night plan broke', regionsObj('cabin'), {
     kind: 'plan',
     because: { what: why },
     text,
   });
+}
+// Dusk (or a plan set after dusk) interrupts a long routine job so Bosse is really on his post.
+function interruptForPlan(w) {
+  const b = w.actors[0], act = b.action;
+  if (!planActive(w) || !act || ['sleep', 'eat', 'guard_cabin', 'hide'].includes(act.type) || (act.type === 'walk_to' && act.post)) return;
+  if (!act.routine && !['walk_to', 'wait'].includes(act.type) && act.orderId) b.plan.unshift({ ...act, remaining: undefined });
+  b.action = null;
 }
 export function setNightPlan(w, plan, source = 'written', text = '') {
   ensureState(w);
@@ -1008,6 +1027,7 @@ export function setNightPlan(w, plan, source = 'written', text = '') {
   }
   w.nightPlan = { id: 'np' + (w.nextPlanId = (w.nextPlanId || 0) + 1), ...plan, text, source, createdTick: w.tick, summary: describePlan(plan) };
   log(w, 'Bosse', 'night plan set', regionsObj('cabin'), { text: `Night plan: ${w.nightPlan.summary}` });
+  interruptForPlan(w);
   return w.nightPlan;
 }
 
@@ -1057,6 +1077,7 @@ export function tick(w, count = 1) {
           sv: 'Sten brought 2 food because Bosse helped him twice.',
         });
       }
+      if (d.type === 'later') applyLater(w, d);
       if (d.type === 'cheat')
         log(
           w,
@@ -1188,8 +1209,8 @@ export function tick(w, count = 1) {
         w.raidForecast = { side: rp.side, size: rp.size, tick: w.tick };
         log(w, 'Grim', 'left tracks near the cabin', regionsObj('cabin'), {
           kind: 'forecast',
-          because: { what: 'Grim is short on supplies' },
-          text: `Fresh tracks lead in from the ${rp.side}: ${rp.size} set${rp.size > 1 ? 's' : ''} of footprints. Grim may come tonight.`,
+          because: { what: rp.reason || 'Grim is short on supplies' },
+          text: `Fresh tracks lead in from the ${rp.side}: ${rp.size} set${rp.size > 1 ? 's' : ''} of footprints. ${rp.reason || 'Grim is short on supplies'}.`,
         });
       }
     }
@@ -1200,8 +1221,8 @@ export function tick(w, count = 1) {
       if (rp.held) {
         log(w, 'Grim', 'held back from raiding the cabin', grim, {
           kind: 'consequence',
-          because: { what: 'he respects Bosse the Thief' },
-          text: 'Grim held back from raiding because he respects Bosse the Thief.',
+          because: { what: rp.holdWhy || 'he respects Bosse the Thief' },
+          text: rp.holdText || 'Grim held back from raiding because he respects Bosse the Thief.',
         });
       } else if (rp.raid) {
         grim.raiding = true;
@@ -1259,8 +1280,10 @@ export function tick(w, count = 1) {
       }
       if (arrived) resolveRaid(w, arrived, rp);
     }
+    if (w.tick % 144 === 108) interruptForPlan(w);
     nightWatch(w);
     seasonStep(w, log, regionsObj);
+    fnStep(w, log);
     refreshUsage(w);
     if (w.tick % 288 === 0 && w.rep.notoriety > 0) w.rep.notoriety = Math.max(0, w.rep.notoriety - 1);
     updateGoal(w);
@@ -1317,7 +1340,7 @@ export function tick(w, count = 1) {
         hint: translate('winterHint'),
         deadlineTick: 1296,
         deadlineClock: clock(1296),
-        needs: { food: 20, firewood: 15, wallLevel: 2 },
+        needs: { food: 20, firewood: 20, wallLevel: 3 },
         have: {},
       };
       w.nextGoal = g.next;
@@ -1362,53 +1385,60 @@ export function queueOrder(w, plan, rules = {}) {
   if (new Set(b.plan.map((s) => s.orderId).filter(Boolean)).size >= 3)
     return { ok: false, message: 'Three pending orders already queued.' };
   ensureState(w);
-  let repeated = w.lastOrderText === rules._text;
+  // Temperament rules (issue #6). Each trait has ONE clear trigger, says it in the reply and in the because, and
+  // can be beaten: repeat the order, or insist / give a reason ("now", "please", "because ...").
+  const insisted = w.lastOrderText === rules._text || /\b(because|please|right now|i mean it|trust me|that.s an order)\b/i.test(rules._text || '');
   w.lastOrderText = rules._text;
-  let deviations = [];
+  const repeated = insisted;
+  const hours = (ticks) => (ticks <= 1 ? 'under an hour' : ticks <= 3 ? 'about an hour' : `about ${Math.round((ticks * 10) / 60)} hours`);
+  const beat = 'Repeat the order or give me a reason ("because...") and I will do it.';
+  let deviations = [], notes = [];
+  const dev = (trait, why, say) => { deviations.push(`${trait}: ${why}`); notes.push({ trait, why, say }); };
   if (/\b(gift|give away|give .* to)\b/i.test(rules._text || '')) {
     plan = [];
-    deviations.push('greedy: refuses to give away supplies');
+    dev('greedy', 'refuses to give away supplies: he never hands out free supplies, trade them instead', "I'm greedy: I never give supplies away for free. Trade them instead.");
     w.choices.push({ tick: w.tick, type: 'refusal', what: 'refused gift order' });
   }
-  if (b.action && !repeated) deviations.push('stubborn: finishes the current task first');
+  // stubborn: only when he is mid-job with 4+ ticks left on something you did not queue. Shorter jobs, walks and
+  // routine chores are dropped at once, so most orders start immediately.
+  const cur = b.action;
+  const ownJob = cur && !b.plan.length && !cur.orderId && !cur.skillId;
+  const left = cur?.remaining || 0;
+  if (ownJob && cur.type !== 'walk_to' && left >= 4 && !repeated) {
+    const label = actionLabels[cur.type]?.toLowerCase() || cur.type.replaceAll('_', ' ');
+    dev('stubborn', `finishes the current task first: ${label} still has ${left} ticks (${hours(left)}) left and he never drops a job with 4+ ticks left`, `I'm stubborn: I won't drop a job that still has ${hours(left)} left, so I'll finish ${label} first, then do this. ${beat}`);
+  } else if (ownJob && !['sleep', 'guard_cabin'].includes(cur.type)) {
+    b.action = null; // routine work is interrupted so the order starts now
+  }
+  const sten = w.actors.find((a) => a.name === 'Sten');
   plan = plan.filter((s) => {
     if (s.type === 'pay_tribute' && !repeated) {
-      deviations.push('stubborn: refuses tribute until ordered twice');
+      dev('stubborn', 'refuses tribute until ordered twice: his pride will not let him grovel to Grim the first time', `I'm stubborn: I won't grovel to Grim the first time. ${beat}`);
       return false;
     }
-    if (
-      s.type === 'guard_cabin' &&
-      s.tonight &&
-      w.grudge > 0 &&
-      !w.actors.find((a) => a.name === 'Sten').ally &&
-      !repeated
-    ) {
-      deviations.push('afraid_of_grim: refuses to guard alone at night until ordered twice');
+    if (s.type === 'guard_cabin' && s.tonight && w.grudge >= 2 && !sten.ally && !repeated) {
+      dev('afraid_of_grim', `refuses to guard alone at night until ordered twice: Grim's grudge is ${w.grudge} (he is bringing friends) and Sten is not on your side`, `I'm afraid of Grim: his grudge is at ${w.grudge}, he will bring friends, and Sten isn't backing us. ${beat} Befriending Sten or paying Grim tribute also settles me.`);
       return false;
     }
-    if (
-      (s.region === 'mountain' || s.region === 'town' || s.type === 'mine_stone' || s.type === 'scavenge') &&
-      w.grudge > 0 &&
-      !repeated
-    ) {
-      deviations.push('afraid_of_grim: avoids the east while Grim holds a grudge');
+    if ((s.region === 'mountain' || s.region === 'town' || s.type === 'mine_stone' || s.type === 'scavenge') && w.grudge >= 2 && !repeated) {
+      dev('afraid_of_grim', `avoids the east: Grim's grudge is ${w.grudge} and the mountain and town roads pass his camp`, `I'm afraid of Grim: his grudge is at ${w.grudge} and that road passes his camp. ${beat} Paying him tribute calms me too.`);
       return false;
     }
     if (s.type === 'trade_with' && s.want === 'food' && s.give === 'fish' && b.inventory.wood > 0) {
       s.give = 'wood';
-      deviations.push('greedy: offers wood instead of food');
+      dev('greedy', 'offers wood instead of fish: greedy, he keeps the fish and pays in wood when he has it', "I'm greedy: I'll offer wood instead of fish.");
     }
     if (s.type === 'trade_with' && s.give === 'food') {
-      deviations.push('greedy: hoards food');
+      dev('greedy', 'hoards food: he will not trade away food (greedy); offer fish, wood or scrap', "I'm greedy: I won't trade away food. Offer fish, wood or scrap instead.");
       return false;
     }
     return true;
   });
-  for (const reason of deviations)
-    log(w, 'Bosse', reason, b, {
+  for (const n of notes)
+    log(w, 'Bosse', `${n.trait}: ${n.why}`, b, {
       kind: 'trait',
-      text: `Bosse (${reason.split(': ')[0]}) ${reason.split(': ').slice(1).join(': ')}.`,
-      because: { day: Math.floor(w.tick / 144) + 1, what: reason },
+      text: `Bosse (${n.trait}) ${n.why}.`,
+      because: { day: Math.floor(w.tick / 144) + 1, what: `${n.trait}: ${n.why}`, trigger: n.trait },
     });
   let orderId = (w.nextOrderId = (w.nextOrderId || 0) + 1);
   b.plan.push(...plan.map((s) => ({ ...s, orderId })));
@@ -1426,7 +1456,7 @@ export function queueOrder(w, plan, rules = {}) {
     )
       resolveThread(w, 'accept');
   }
-  return { ok: true, message: 'Order queued.', plan, deviations };
+  return { ok: true, message: 'Order queued.', plan, deviations, deviationSay: notes.map((n) => n.say).filter(Boolean) };
 }
 
 export function resolveThread(w, choice) {
@@ -1441,18 +1471,18 @@ export function resolveThread(w, choice) {
   return text;
 }
 
-function createDilemma(w) {
-  const d = pickDilemma(w);
+function createDilemma(w, forced) {
+  const d = forced || fnFollowup(w) || pickDilemma(w);
   w.dilemmaHistory ||= [];
   w.dilemmaHistory.push(d.id);
   const location = regionsObj('cabin');
   w.thread = { id: `dilemma-${w.tick}`, dilemmaId: d.id, kind: 'dilemma', npc: d.npc,
-    title: d.title, text: d.text, createdTick: w.tick, expiresTick: w.tick + 144,
-    expiresClock: clock(w.tick + 144), where: location,
-    options: d.options.map(([id,label,order,hint]) => ({ id, label, order, hint })),
-    stakes: { answer: d.options.map(o => o[3]).join(' '), ignore: d.ignore.text },
+    title: d.title, text: d.textFor ? d.textFor(w) : d.text, createdTick: w.tick, expiresTick: w.tick + (d.ttl || 144),
+    expiresClock: clock(w.tick + (d.ttl || 144)), where: location,
+    options: d.options.map(([id,label,order,hint]) => ({ id, label, order, hint: hint + (laterFor(d.id, id)?.hint ? ' ' + laterFor(d.id, id).hint : '') })),
+    stakes: { answer: d.fn ? '' : d.options.map(o => o[3] + (laterFor(d.id, o[0])?.hint ? ' ' + laterFor(d.id, o[0]).hint : '')).join(' '), ignore: d.ignore.text + (laterFor(d.id, 'ignore') ? ' It may get worse.' : '') },
     resolvedLast: w.resolvedLast || null };
-  log(w, d.npc, 'dilemma appeared', location, { kind:'thread', text: d.text,
+  log(w, d.npc, 'dilemma appeared', location, { kind:'thread', text: w.thread.text,
     because: { what: `day ${Math.floor(w.tick / 144) + 1} brought "${d.title}"` } });
 }
 function resolveDilemma(w, choice) {
@@ -1484,14 +1514,56 @@ function resolveDilemma(w, choice) {
     if (!option && !canPay) text = `I ignored ${thread.title.toLowerCase()}; the situation cost whatever supplies were available.`;
     if (effect.wall < 0 && before.walls === 0) text = `The ${thread.title.toLowerCase()} could not damage the already ruined wall because I ${option ? 'chose ' + option[1].toLowerCase() : 'did not answer'}.`; 
   }
+  fnResolve(w, d, choice);
   const reaction = choice === 'ignore' ? 'I should have made up my mind.' :
     d.id === 'truce' ? 'Grim scares me, but I heard your decision.' :
-    costs.length ? 'I hate parting with supplies, but I will do it.' : 'I am stubborn, but I heard you.';
+    costs.length ? 'I hate parting with supplies, but I will do it.' : '';
   const because = { threadId: thread.id, choiceId: choice, playerChoice: choice,
-    text: option ? option[1] : 'Ignored until expiry', what: option ? option[1] : 'The player did not answer' };
+    text: option ? option[1] : 'Ignored until expiry', what: option ? `you chose to ${option[1][0].toLowerCase()}${option[1].slice(1)}` : 'you did not answer before the deadline' };
   w.choices.push({ tick:w.tick, type:'response', threadId:thread.id, choice });
+  const later = canPay || !option ? laterFor(d.id, choice) : null;
+  if (later) w.delayed.push({ tick: w.tick + later.after, type: 'later', later, threadId: thread.id, choice, origin: w.tick });
+  w.ignoredStreak = choice === 'ignore' ? (w.ignoredStreak || 0) + 1 : 0;
   w.resolvedLast = { id:thread.id, npc:thread.npc, choice, tick:w.tick, text };
-  log(w, thread.npc, `dilemma ${choice}`, thread.where, { kind:'thread', because, text: `${text} ${reaction}` });
+  log(w, thread.npc, `dilemma ${choice}`, thread.where, { kind:'thread', because, text: `${text} ${reaction}`.trim() });
   w.thread = null;
-  return `${text} ${reaction}`;
+  return `${text} ${reaction}`.trim();
+}
+
+// A delayed consequence of a dilemma answer; its log line names the player's choice (see followups.js).
+function applyLater(w, d) {
+  const { later } = d, e = later.effect, c = w.cabin.storage, b = w.actors[0];
+  for (const k of ['food', 'wood', 'stone', 'scrap']) {
+    const n = e[k] || 0;
+    if (n > 0) c[k] = Math.min(30, c[k] + n);
+    if (n < 0) {
+      const fromStore = Math.min(c[k], -n);
+      c[k] -= fromStore;
+      b.inventory[k] = Math.max(0, b.inventory[k] - (-n - fromStore));
+    }
+  }
+  if (e.grudge) w.grudge = Math.max(0, w.grudge + e.grudge);
+  if (e.wall) w.cabin.walls = Math.max(0, Math.min(5, w.cabin.walls + e.wall));
+  if (e.settleDebt) {
+    const v = w.actors.find((a) => a.name === 'Viktor');
+    if (v) v.debtOutstanding = false;
+    b.rules.trust.viktor = 'low';
+  }
+  if (e.raidHold) {
+    w.raidHold = w.tick + e.raidHold;
+    w.raidHoldWhy = later.because;
+  }
+  log(w, later.who, `follow-up: ${d.choice}`, regionsObj('cabin'), {
+    kind: 'consequence',
+    because: { what: later.because, choice: d.choice, threadId: d.threadId, playerChoice: d.choice },
+    text: later.text,
+  });
+}
+
+// "Caravan: 4/10 food, 3/6 goods, 1.5 days left. Still short: 6 food, 3 goods." (issue #5)
+function caravanProgress(w, g) {
+  const left = Math.max(0, g.arrivesTick - w.tick);
+  const t = left >= 144 ? `${(left / 144).toFixed(1)} days` : `${Math.max(1, Math.round(left / 6))} hours`;
+  const short = [g.foodNeeded - g.foodHave > 0 && `${g.foodNeeded - g.foodHave} food`, g.goodsNeeded - g.goodsHave > 0 && `${g.goodsNeeded - g.goodsHave} goods`].filter(Boolean);
+  return `Caravan: ${g.foodHave}/${g.foodNeeded} food, ${g.goodsHave}/${g.goodsNeeded} goods, ${t} left.${short.length ? ` Still short: ${short.join(', ')}.` : ' Everything is ready.'}`;
 }

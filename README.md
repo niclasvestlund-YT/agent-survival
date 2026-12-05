@@ -107,9 +107,11 @@ A playable prototype, not a finished game. It works: orders, temperament, standi
 
 Code: MIT (`LICENSE`). Art: CC0 packs by Pixel-boy/AAA (Ninja Adventure) and Kenney, credited in `ASSETS.md`.
 
-## Season goal: get through winter
+## Season goal: get through winter (parked, off by default)
 
-Winter starts on Day 10 (tick 1296) and lasts three cold nights. Each night burns 3 wood and 2 food from the cabin; a missing wood costs 6 health, a missing food 3, and weak walls (below level 2) 4. Fields freeze. The morning report says plainly why a night hurt ("because the cabin was 3 wood short").
+This is parked behind `SEASON=1` (issue #22) while the first night gets polished.
+
+Winter starts on Day 10 (tick 1296) and lasts four cold nights. Each night burns 3 wood and 2 food from the cabin; a missing wood costs 6 health, a missing food 3, and weak walls (below level 2) 10 per missing level. Fields freeze. The morning report says plainly why a night hurt ("because the cabin was 3 wood short").
 
 - If the camp holds, the season ends with a **score** (survived 100, plus food, firewood, walls, fields, allies, skills, caravan).
 - If Bosse dies (hunger, cold, scavenging), the game writes a short **eulogy** from what he did (title, best skill, thefts) and orders stop working until you start a new season (`POST /api/newseason`, or the button in the HUD). His skills carry over at half practice, as a legacy.

@@ -1,9 +1,14 @@
 // Season goal (minimal): get Bosse and the camp through winter. Winter starts on a fixed day, each cold night
 // burns firewood and food, the season ends with a score (survived) or a eulogy (died).
 export const WINTER_START = 1296; // Day 10 00:00 (matches the "winter is coming" deadline)
-export const WINTER_NIGHTS = 3;
+export const WINTER_NIGHTS = 5;
 export const WINTER_END = WINTER_START + WINTER_NIGHTS * 144;
-export const NIGHT_NEEDS = { wood: 3, food: 2 };
+// The cold deepens each night: more firewood, more food and a stronger wall are needed.
+export const needsFor = (n) => ({ wood: 10 + 4 * n, food: 3 + n, wall: Math.min(5, 1 + n) });
+// In winter the lake is iced over and the cold slows the axe, so the stores have to be built before the frost.
+export const chopYield = (w, base) => (w.winter ? Math.max(1, Math.floor(base / 2)) : base);
+export const fishYield = (w, roll) => (w.winter ? (roll < 0.4 ? 3 : 0) : roll < 0.9 ? 5 : 0);
+export const NIGHT_NEEDS = needsFor(1);
 
 const day = (tick) => Math.floor(tick / 144) + 1;
 
@@ -50,9 +55,11 @@ export function scoreSeason(w) {
   const v = winterView(w);
   const allies = w.actors.filter((a) => a.ally).length;
   const parts = {
-    survived: 100,
-    food: Math.min(30, v.stock.food),
-    firewood: Math.min(30, v.stock.wood),
+    survived: 60,
+    health: Math.round(w.actors[0].hp / 2),
+    unhurt_nights: (w.winter?.nights || []).filter((x) => x.damage === 0).length * 10,
+    food: Math.min(20, v.stock.food),
+    firewood: Math.min(20, v.stock.wood),
     walls: v.wall * 8,
     fields: (w.build?.fields?.length || 0) * 5,
     allies: allies * 10,
@@ -65,6 +72,8 @@ export function scoreSeason(w) {
 
 /** Called once per tick after the day's other rules. `log(w, who, what, where, extra)` is sim's logger. */
 export function seasonStep(w, log, where) {
+  // SEASON=0 switches the season off (dev only).
+  if (process.env.SEASON === '0') return;
   const b = w.actors[0];
   if (w.season?.over) return;
   // Death: hunger, cold and scavenging injuries can kill; raids and thieving never reduce hp below 1.
@@ -86,31 +95,33 @@ export function seasonStep(w, log, where) {
   }
   if (w.tick === WINTER_START && !w.winter) {
     const v = winterView({ ...w, winter: {} });
-    w.winter = { startTick: w.tick, frozen: true, stockAtStart: v.stock, wallAtStart: w.cabin.walls, nights: [] };
+    w.winter = { startTick: w.tick, frozen: true, stockAtStart: v.stock, total: WINTER_NIGHTS, wallAtStart: w.cabin.walls, nights: [] };
     const needsOk = v.stock.wood >= 15 && v.stock.food >= 20 && w.cabin.walls >= 2;
     log(w, 'Bosse', 'winter began', where('cabin'), {
       kind: 'winter',
       because: { what: needsOk ? 'you stocked up in time' : `the camp only had ${v.stock.wood} wood, ${v.stock.food} food and wall level ${w.cabin.walls}` },
-      text: `Winter has begun. We have ${v.stock.wood} wood, ${v.stock.food} food and wall level ${w.cabin.walls}; each cold night burns ${NIGHT_NEEDS.wood} wood and ${NIGHT_NEEDS.food} food.`,
+      text: `Winter has begun. We have ${v.stock.wood} wood, ${v.stock.food} food and wall level ${w.cabin.walls}; the cold gets worse every night: night one burns ${NIGHT_NEEDS.wood} wood and ${NIGHT_NEEDS.food} food, and by night five it takes ${needsFor(5).wood} wood, ${needsFor(5).food} food and wall level ${needsFor(5).wall}.`,
     });
   }
-  if (w.winter && w.tick > WINTER_START && w.tick < WINTER_END && w.tick % 144 === 0) {
+  if (w.winter && w.tick > WINTER_START && w.tick <= WINTER_END && w.tick % 144 === 0) {
     const st = w.cabin.storage;
-    const woodMissing = Math.max(0, NIGHT_NEEDS.wood - st.wood);
-    st.wood -= NIGHT_NEEDS.wood - woodMissing;
-    let foodMissing = NIGHT_NEEDS.food;
+    const n = Math.floor((w.tick - WINTER_START) / 144);
+    const need = needsFor(n);
+    const woodMissing = Math.max(0, need.wood - st.wood);
+    st.wood -= need.wood - woodMissing;
+    let foodMissing = need.food;
     for (const k of ['food', 'fish']) {
       const take = Math.min(st[k], foodMissing);
       st[k] -= take;
       foodMissing -= take;
     }
-    const wallGap = w.cabin.walls < 2 ? 2 - w.cabin.walls : 0;
-    const damage = woodMissing * 6 + wallGap * 4 + foodMissing * 3;
-    const n = Math.floor((w.tick - WINTER_START) / 144);
-    w.winter.nights.push({ tick: w.tick, woodMissing, foodMissing, wallGap, damage });
+    const wallGap = Math.max(0, need.wall - w.cabin.walls);
+    const raw = woodMissing * 9 + wallGap * 20 + foodMissing * 6;
+    const damage = Math.round(raw * (b.hp < 50 ? 1.5 : 1)); // frostbite: a weakened Bosse suffers more
+    w.winter.nights.push({ tick: w.tick, need, woodMissing, foodMissing, wallGap, damage });
     if (damage > 0) {
       b.hp = Math.max(0, b.hp - damage);
-      const why = [woodMissing && `the cabin was ${woodMissing} wood short`, foodMissing && `${foodMissing} food short`, wallGap && 'the walls were too weak'].filter(Boolean).join(' and ');
+      const why = [woodMissing && `the cabin was ${woodMissing} wood short`, foodMissing && `${foodMissing} food short`, wallGap && `the wall was ${wallGap} level${wallGap > 1 ? 's' : ''} too low`].filter(Boolean).join(' and ');
       b.lastDamage = { what: 'the cold', because: `of the cold on winter night ${n} because ${why}` };
       log(w, 'Bosse', 'cold night hurt', where('cabin'), {
         kind: 'winter',
@@ -121,7 +132,7 @@ export function seasonStep(w, log, where) {
       log(w, 'Bosse', 'cold night survived', where('cabin'), {
         kind: 'winter',
         because: { what: 'the camp had enough firewood, food and wall' },
-        text: `Winter night ${n} passed safely because the camp had enough firewood, food and wall.`,
+        text: `Winter night ${n} passed safely because the camp had enough firewood, food and wall (${need.wood} wood, ${need.food} food, wall ${need.wall}).`,
       });
   }
   if (w.winter && w.tick >= WINTER_END && !w.season) {

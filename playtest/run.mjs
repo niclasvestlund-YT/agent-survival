@@ -176,7 +176,12 @@ async function playSeed(seed) {
         for (const o of ses.orders) await give(o);
         if (th && cfg.answer !== 'ignore') {
           const t = th.npc || 'Mira';
-          const ans = cfg.answer === 'accept' ? `trade with ${t}` : 'decline the offer';
+          // Answer with a real dilemma option (accept = first option, decline = second); fall back to plain words.
+          const opts = th.options || [];
+          const ans =
+            cfg.answer === 'accept'
+              ? opts[0]?.order || `trade with ${t}`
+              : opts[1]?.order || 'decline the offer';
           push({ type: 'thread_answer', tick: st.tick, thread: th, answer: cfg.answer });
           await give(ans);
         } else if (th) push({ type: 'thread_ignored', tick: st.tick, thread: th });

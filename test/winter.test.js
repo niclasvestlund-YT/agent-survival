@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 process.env.LLM_DISABLED = '1';
+
 const { createWorld, tick, ensureState } = await import('../src/sim.js');
 const { order, newSeason } = await import('../src/world.js');
 const Wt = await import('../src/winter.js');
@@ -38,7 +39,7 @@ test('an unprepared camp freezes: cold nights hurt with a because, and Bosse can
   w.cabin.walls = 0;
   w.actors[0].hp = 30;
   w.actors[0].inventory = { wood: 0, stone: 0, food: 0, fish: 0, scrap: 0 };
-  for (let i = 0; i < 3 * 144 && !w.season; i++) {
+  for (let i = 0; i < Wt.WINTER_NIGHTS * 144 && !w.season; i++) {
     tick(w, 1);
     Object.assign(w.cabin.storage, { wood: 0, food: 0, fish: 0 });
   }
