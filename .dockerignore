@@ -1,0 +1,9 @@
+node_modules
+data
+notes
+shots
+shots-mobile
+scripts
+.git
+**/*.zip
+.env*

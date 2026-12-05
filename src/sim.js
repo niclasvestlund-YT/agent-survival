@@ -1,0 +1,1010 @@
+// The only module that mutates game state. All randomness comes from state.rng.
+export const regions = {
+  cabin: [7, 16],
+  forest: [7, 6],
+  lake: [27, 13],
+  mountain: [34, 5],
+  town: [24, 23],
+  meadow: [12, 15],
+};
+const inv = () => ({ wood: 0, stone: 0, food: 0, fish: 0, scrap: 0 });
+const actor = (name, x, y) => ({
+  name,
+  x,
+  y,
+  hunger: 20,
+  energy: 85,
+  hp: 100,
+  inventory: inv(),
+  action: null,
+  plan: [],
+  relations: {},
+  memories: [],
+  rules: { avoid: [], trust: {}, curfew: false, keepFood: 0 },
+});
+export function createWorld(seed = 42) {
+  let b = actor('Bosse', 7, 16),
+    v = actor('Viktor', 27, 13),
+    m = actor('Mira', 24, 23),
+    g = actor('Grim', 35, 23),
+    s = actor('Sten', 34, 5);
+  b.inventory.stone = 1;
+  v.inventory.stone = 4;
+  m.inventory.food = 4;
+  return {
+    version: 1,
+    tick: 48,
+    rng: seed,
+    actors: [b, v, m, g, s],
+    cabin: {
+      walls: 0,
+      storage: { ...inv(), food: 6, wood: 3 },
+      door: 'closed',
+      lock: false,
+      chest: false,
+      strongWalls: false,
+    },
+    pois: [
+      { name: 'crate', x: 20, y: 22, loot: 'food', amount: 3 },
+      { name: 'campfire', x: 14, y: 10, loot: 'wood', amount: 2 },
+      { name: 'hidden stash', x: 32, y: 7, loot: 'scrap', amount: 3 },
+    ],
+    grudge: 0,
+    temperament: { traits: ['stubborn', 'greedy', 'afraid_of_grim'], text: 'Envis, snål, rädd för Grim' },
+    goal: {
+      id: 'caravan',
+      name: 'Karavanen',
+      arrivesTick: 480,
+      arrivesClock: 'Dag 4 08:00',
+      foodNeeded: 10,
+      foodHave: 6,
+      goodsNeeded: 6,
+      goodsHave: 3,
+      status: 'waiting',
+    },
+    thread: null,
+    choices: [],
+    events: [],
+    delayed: [],
+    lastReadTick: 48,
+    lastSeen: Date.now(),
+  };
+}
+const rand = (w) => (w.rng = (Math.imul(w.rng, 1664525) + 1013904223) >>> 0) / 4294967296;
+const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+export const SV_WORDS = {
+  food: 'mat',
+  wood: 'ved',
+  stone: 'sten',
+  scrap: 'skrot',
+  fish: 'fisk',
+  crate: 'lådan',
+  stash: 'gömstället',
+  campfire: 'lägerelden',
+  cabin: 'stugan',
+  Bosse: 'Bosse',
+};
+export function svText(t) {
+  if (typeof t !== 'string') return t;
+  let m;
+  if ((m = t.match(/^(\w+) told (\w+) about (\w+) found (\d+) (\w+) at the (\w+) because they met$/)))
+    return `${m[1]} berättade för ${m[2]} att ${m[3]} hittat ${m[4]} ${SV_WORDS[m[5]] || m[5]} vid ${SV_WORDS[m[6]] || m[6]}`;
+  if ((m = t.match(/^told (\w+) about (\w+) found (\d+) (\w+) at the (\w+) because they met$/)))
+    return `berättade för ${m[1]} att ${m[2]} hittat ${m[3]} ${SV_WORDS[m[4]] || m[4]} vid ${SV_WORDS[m[5]] || m[5]}`;
+  if ((m = t.match(/^(\w+) found (\d+) (\w+) at the (\w+)$/)))
+    return `${m[1]} hittade ${m[2]} ${SV_WORDS[m[3]] || m[3]} vid ${SV_WORDS[m[4]] || m[4]}`;
+  if ((m = t.match(/^found (\d+) (\w+) at the (\w+)$/)))
+    return `hittade ${m[1]} ${SV_WORDS[m[2]] || m[2]} vid ${SV_WORDS[m[3]] || m[3]}`;
+  return t
+    .replace(/the earlier encounter or available opportunity/g, 'ett tidigare möte eller ett tillfälle')
+    .replace(/\bBosse's talk with (\w+)/g, 'Bosses prat med $1')
+    .replace(/gathering and trade orders/g, 'dina samla- och handelsorder')
+    .replace(/\b(food|wood|stone|scrap|fish|crate|stash|campfire)\b/g, (x) => SV_WORDS[x]);
+}
+function log(w, who, what, where, extra = {}) {
+  let witnesses = w.actors.filter((a) => dist(a, where) <= 4).map((a) => a.name);
+  if (['raid', 'consequence'].includes(extra.kind) && !extra.because)
+    extra.because = {
+      day: Math.floor(w.tick / 144) + 1,
+      what: 'the earlier encounter or available opportunity',
+    };
+  if (extra.because && typeof extra.because === 'object' && extra.because.what)
+    extra.because = { ...extra.because, what: svText(extra.because.what) };
+  if (
+    !extra.sv &&
+    ['consequence', 'raid', 'goal'].includes(extra.kind) &&
+    /^[a-z]/.test(what + ' ') &&
+    /told|found|brought|stole|helped/.test(what)
+  )
+    extra.sv = svText(`${who} ${what}`);
+  let e = {
+    tick: w.tick,
+    sequence: (w.eventSequence = (w.eventSequence || 0) + 1),
+    who,
+    what,
+    where: { x: where.x, y: where.y },
+    witnesses,
+    routine: /^(sleep|wait|idle|arrived at|chop wood|walk)/.test(what),
+    ...extra,
+  };
+  e.actionLabelSv = actionLabels[what.replaceAll(' ', '_')] || extra.sv || 'Händelse';
+  w.events.push(e);
+  for (const a of w.actors) if (witnesses.includes(a.name)) a.memories.push({ tick: w.tick, what, who });
+  if (w.events.length > 3000) w.events.shift();
+}
+export function clock(t) {
+  let n = t * 10;
+  return `Dag ${Math.floor(n / 1440) + 1} ${String(Math.floor((n % 1440) / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+}
+export const night = (t) => t % 144 < 36 || t % 144 >= 120;
+const near = (a, p) => Math.abs(a.x - p[0]) + Math.abs(a.y - p[1]) <= 1;
+const actionLabels = {
+  chop_wood: 'Hugger ved',
+  mine_stone: 'Hämtar sten',
+  fish: 'Fiskar',
+  scavenge: 'Letar förråd',
+  build_wall: 'Bygger mur',
+  store_items: 'Lägger undan förråd',
+  trade_with: 'Handlar',
+  talk_to: 'Pratar',
+  guard_cabin: 'Vaktar stugan',
+  sleep: 'Sover',
+  pay_tribute: 'Betalar skatt',
+  wait: 'Väntar',
+  walk_to: 'På väg',
+  eat: 'Äter',
+  repair_wall: 'Lagar muren',
+  upgrade_cabin: 'Förstärker stugan',
+  craft_axe: 'Tillverkar yxa',
+  hide: 'Gömmer sig',
+};
+export const regionNamesSv = {
+  cabin: 'Stugan',
+  forest: 'Skogen',
+  lake: 'Sjön',
+  mountain: 'Berget',
+  town: 'Byn',
+  meadow: 'Ängen',
+};
+const durations = {
+  chop_wood: 2,
+  mine_stone: 3,
+  fish: 2,
+  scavenge: 3,
+  build_wall: 6,
+  store_items: 1,
+  eat: 1,
+  sleep: 6,
+  trade_with: 1,
+  talk_to: 1,
+  guard_cabin: 6,
+  hide: 2,
+  wait: 2,
+  craft_axe: 3,
+  repair_wall: 3,
+  upgrade_cabin: 4,
+  pay_tribute: 1,
+};
+const where = {
+  chop_wood: 'forest',
+  mine_stone: 'mountain',
+  fish: 'lake',
+  scavenge: 'town',
+  build_wall: 'cabin',
+  store_items: 'cabin',
+  guard_cabin: 'cabin',
+  craft_axe: 'cabin',
+  repair_wall: 'cabin',
+  upgrade_cabin: 'cabin',
+  pay_tribute: 'cabin',
+};
+function route(a, region) {
+  return { type: 'walk_to', region };
+}
+function start(w, a, step) {
+  if (
+    a.name === 'Bosse' &&
+    a.rules.curfew &&
+    night(w.tick) &&
+    !['sleep', 'guard_cabin', 'wait', 'eat'].includes(step.type)
+  ) {
+    if (!near(a, regions.cabin)) {
+      a.plan.unshift(step);
+      step = route(a, 'cabin');
+    } else {
+      a.plan.unshift(step);
+      step = { type: 'wait' };
+    }
+  }
+  if (step.type === 'guard_cabin' && step.tonight && !night(w.tick) && near(a, regions.cabin)) {
+    a.plan.unshift(step);
+    a.action = { type: 'wait', remaining: 1 };
+    return;
+  }
+  if (step.type === 'avoid') {
+    if (!a.rules.avoid.includes(step.npc)) a.rules.avoid.push(step.npc);
+    log(w, a.name, `will avoid ${step.npc}`, a);
+    return;
+  }
+  let target = where[step.type];
+  if (target && !near(a, regions[target])) {
+    a.plan.unshift(step);
+    step = route(a, target);
+  }
+  if (
+    ['trade_with', 'talk_to'].includes(step.type) &&
+    a.rules.avoid.some((n) => n.toLowerCase() === step.npc?.toLowerCase())
+  ) {
+    log(w, a.name, `avoided ${step.npc}`, a);
+    return;
+  }
+  if (step.type === 'build_wall' && w.cabin.walls >= 5) {
+    log(w, a.name, 'walls are already at maximum level', a);
+    return;
+  }
+  if (['trade_with', 'talk_to'].includes(step.type)) {
+    let npc = w.actors.find((x) => x.name.toLowerCase() === step.npc?.toLowerCase());
+    if (!npc) {
+      log(w, a.name, 'could not find that person', a);
+      return;
+    }
+    if (dist(a, npc) > 1) {
+      a.plan.unshift(step);
+      step = { type: 'walk_to', npc: npc.name };
+    }
+  }
+  if (step.type === 'walk_to') {
+    let p = step.npc ? w.actors.find((x) => x.name === step.npc) : regions[step.region];
+    if (!p) return;
+    let x = Array.isArray(p) ? p[0] : p.x,
+      y = Array.isArray(p) ? p[1] : p.y; // one tile per tick, with faster travel on long routes
+    a.action = {
+      ...step,
+      x,
+      y,
+      remaining: Math.max(1, Math.ceil((Math.abs(a.x - x) + Math.abs(a.y - y)) / 2)),
+    };
+    return;
+  }
+  if (
+    step.type === 'build_wall' &&
+    (a.inventory.wood + w.cabin.storage.wood < 3 || a.inventory.stone + w.cabin.storage.stone < 1)
+  ) {
+    let missing = [];
+    if (a.inventory.wood + w.cabin.storage.wood < 3) missing.push('wood');
+    if (a.inventory.stone + w.cabin.storage.stone < 1) missing.push('stone');
+    log(w, a.name, `can't build: need ${missing.join(' and ')}`, a);
+    return;
+  }
+  a.action = {
+    ...step,
+    remaining:
+      step.type === 'guard_cabin'
+        ? Math.max(
+            1,
+            Math.min(
+              72,
+              step.ticks || 6,
+              step.tonight ? (w.tick % 144 < 36 ? 36 - (w.tick % 144) : 180 - (w.tick % 144)) : 72,
+            ),
+          )
+        : durations[step.type] || 1,
+  };
+}
+function complete(w, a, s) {
+  let i = a.inventory,
+    c = w.cabin.storage,
+    n = w.actors.find((x) => x.name.toLowerCase() === s.npc?.toLowerCase());
+  switch (s.type) {
+    case 'chop_wood':
+      i.wood += a.stoneAxe ? 6 : a.axe ? 4 : 2;
+      break;
+    case 'mine_stone':
+      i.stone += 2;
+      break;
+    case 'fish':
+      if (rand(w) < 0.8) i.fish += 2;
+      break;
+    case 'scavenge': {
+      let poi = w.pois?.find((p) => p.amount > 0 && dist(a, p) <= 5);
+      if (poi) {
+        let amount = Math.min(poi.amount, 10 - i[poi.loot]);
+        i[poi.loot] += amount;
+        poi.amount -= amount;
+        log(w, a.name, `found ${amount} ${poi.loot} at the ${poi.name}`, a, { kind: 'consequence' });
+      }
+      if (rand(w) < 0.8) i[rand(w) < 0.5 ? 'food' : 'scrap'] += 2;
+      if (rand(w) < 0.1) a.hp -= 5;
+      break;
+    }
+    case 'build_wall':
+      for (let [k, num] of [
+        ['wood', 3],
+        ['stone', 1],
+      ]) {
+        let take = Math.min(i[k], num);
+        i[k] -= take;
+        c[k] -= num - take;
+      }
+      w.cabin.walls = Math.min(5, w.cabin.walls + 1);
+      w.cabin.lastWallCare = w.tick;
+      log(w, a.name, `built wall (level ${w.cabin.walls})`, a);
+      return;
+    case 'store_items':
+      for (let k in i) {
+        let n = Math.min(i[k], (w.cabin.chest ? 30 : 20) - c[k]);
+        c[k] += n;
+        i[k] -= n;
+      }
+      break;
+    case 'craft_axe':
+      if (c.wood >= 2 && c.stone >= 1) {
+        c.wood -= 2;
+        c.stone--;
+        a.axe = true;
+        log(w, a.name, 'crafted an axe', a);
+      } else log(w, a.name, 'could not craft axe: needs 2 wood and 1 stone', a);
+      return;
+    case 'repair_wall':
+      if (c.wood >= 2 && w.cabin.walls < 5) {
+        c.wood -= 2;
+        w.cabin.walls++;
+        w.cabin.lastWallCare = w.tick;
+        log(w, a.name, 'repaired the cabin walls', a);
+      } else log(w, a.name, 'could not repair walls', a);
+      return;
+    case 'upgrade_cabin': {
+      let upgrade = !w.cabin.lock
+        ? 'lock'
+        : !w.cabin.chest
+          ? 'chest'
+          : !w.cabin.strongWalls
+            ? 'strongWalls'
+            : null;
+      if (upgrade && c.wood >= 3 && c.stone >= 2) {
+        c.wood -= 3;
+        c.stone -= 2;
+        w.cabin[upgrade] = true;
+        log(w, a.name, `upgraded cabin: ${upgrade}`, a);
+      } else log(w, a.name, 'could not upgrade cabin: needs 3 wood and 2 stone', a);
+      return;
+    }
+    case 'pay_tribute':
+      if (c.food >= 2 + (a.rules.keepFood || 0)) {
+        c.food -= 2;
+        w.grudge = 0;
+        w.grudgeOrigin = null;
+        log(w, a.name, 'paid Grim tribute and settled the grudge', a);
+      } else log(w, a.name, 'could not pay tribute: needs 2 food', a);
+      return;
+    case 'eat': {
+      let source = i.food ? i : i.fish ? i : near(a, regions.cabin) ? c : null;
+      let key = source?.fish
+        ? 'fish'
+        : source?.food && (source !== c || source.food > (a.rules.keepFood || 0) || a.hunger > 95)
+          ? 'food'
+          : null;
+      if (key) {
+        source[key]--;
+        a.hunger = Math.max(0, a.hunger - 45);
+      } else {
+        log(w, a.name, 'could not eat: no food', a);
+        return;
+      }
+      break;
+    }
+    case 'sleep':
+      a.energy = Math.min(100, a.energy + (near(a, regions.cabin) ? 65 : 40));
+      break;
+    case 'trade_with':
+      w.choices.push({ tick: w.tick, type: 'trade', what: `trade with ${s.npc}: ${s.give} for ${s.want}` });
+      if (n?.name === 'Mira' && s.want === 'scrap' && s.give === 'scrap' && i.scrap > 0) {
+        i.scrap--;
+        n.inventory.scrap++;
+        log(w, 'Mira', 'sold Bosse a tip about Grim', n);
+        return;
+      }
+      if (!n || dist(a, n) > 2) {
+        log(w, a.name, 'trade failed: partner moved away', a);
+        return;
+      }
+      if (n?.name === 'Viktor' && n.debtOutstanding && i[s.give] > 0) {
+        i[s.give]--;
+        n.debtOutstanding = false;
+        log(w, 'Viktor', 'charged debt on trade', n, {
+          kind: 'thread',
+          because: { what: 'Viktors skuld lämnades olöst' },
+          sv: 'Viktor tog en extra vara eftersom skulden lämnades olöst.',
+        });
+      }
+      if (i[s.give] > 0 && n.inventory[s.want] > 0) {
+        i[s.give]--;
+        n.inventory[s.give]++;
+        if (n.name === 'Viktor' && rand(w) < 0.45) {
+          if (a.rules.trust.viktor === 'low') {
+            a.rules.trust.viktor = 'low';
+            log(w, a.name, 'caught Viktor cheating and now distrusts him', a, {
+              kind: 'consequence',
+              because: { day: Math.floor(w.tick / 144) + 1, what: 'Viktor cheated during the trade' },
+            });
+          } else w.delayed.push({ tick: w.tick + 144, type: 'cheat', who: a.name, origin: w.tick });
+        } else {
+          n.inventory[s.want]--;
+          i[s.want]++;
+          if (n.name === 'Viktor' && a.rules.trust.viktor === 'low')
+            log(w, a.name, 'checked the goods from Viktor', a);
+        }
+        if (n.name === 'Sten') kindness(w, n, 'trade');
+        if (n.name === 'Viktor') w.delayed.push({ tick: w.tick + 72, type: 'favor', origin: w.tick });
+      } else {
+        log(w, a.name, 'trade failed: missing goods', a);
+        return;
+      }
+      break;
+    case 'talk_to':
+      if (n) {
+        if (n.name === 'Sten') kindness(w, n, 'talk');
+        if (n.name === 'Mira') {
+          if ((i.scrap || i.wood) && n.inventory.food) {
+            let payment = i.scrap ? 'scrap' : 'wood';
+            i[payment]--;
+            n.inventory[payment]++;
+            n.inventory.food--;
+            i.food++;
+            log(w, 'Mira', `sold Bosse food for ${payment}`, n);
+          } else log(w, 'Mira', 'offered Bosse food for scrap or wood, or a tip about Grim for scrap', n);
+        }
+        if (n.name === 'Grim') {
+          w.grudge = 0;
+          w.grudgeOrigin = null;
+          log(w, 'Grim', 'settled his grudge after talking with Bosse', n);
+        }
+        for (const memory of a.memories.slice(-2))
+          if (!n.memories.some((x) => x.tick === memory.tick && x.what === memory.what))
+            n.memories.push(memory);
+        if (n.name === 'Viktor' && Object.values(c).reduce((x, y) => x + y, 0) > 5) {
+          n.memories.push({ tick: w.tick, what: 'Bosse cabin is full of food', who: 'Bosse' });
+          w.delayed.push({ tick: w.tick + 144, type: 'gossip' });
+        }
+      }
+      break;
+  }
+  for (const k in i) i[k] = Math.min(10, i[k]);
+  log(w, a.name, `${s.type === 'trade_with' ? 'traded with ' + s.npc : s.type.replaceAll('_', ' ')}`, a);
+}
+function kindness(w, n, what) {
+  n.kindness = (n.kindness || 0) + 1;
+  n.kindnessOrigin ||= { day: Math.floor(w.tick / 144) + 1, what: `Bosse's ${what} with Sten` };
+  if (n.kindness >= 2 && !n.ally) {
+    n.ally = true;
+    w.delayed.push({ tick: w.tick + 24, type: 'ally_food', origin: w.tick });
+    w.grudge = 0;
+    w.grudgeOrigin = null;
+    log(w, 'Sten', 'became Bosse’s ally after two good interactions', n, {
+      kind: 'consequence',
+      because: n.kindnessOrigin,
+    });
+  }
+}
+function routine(w, a) {
+  if (
+    a.hunger > 65 &&
+    (a.inventory.food ||
+      a.inventory.fish ||
+      (near(a, regions.cabin) && (w.cabin.storage.food || w.cabin.storage.fish)))
+  )
+    return { type: 'eat' };
+  if (a.energy < 20 || (night(w.tick) && a.energy < 55)) return { type: 'sleep' };
+  if (a.name === 'Bosse')
+    return {
+      type:
+        a.rules.curfew && night(w.tick)
+          ? near(a, regions.cabin)
+            ? 'wait'
+            : 'walk_to'
+          : a.inventory.wood >= 4 && w.cabin.storage.wood < (w.cabin.chest ? 30 : 20)
+            ? 'store_items'
+            : a.inventory.wood >= 10
+              ? 'wait'
+              : 'chop_wood',
+      region: 'cabin',
+    };
+  if (a.name === 'Viktor') return { type: night(w.tick) ? 'wait' : 'fish' };
+  if (a.name === 'Mira') {
+    let hour = w.tick % 144;
+    if (hour >= 105 || hour < 15) return { type: 'walk_to', region: 'cabin' };
+    let destinations = ['town', 'mountain', 'town'];
+    let dest = destinations[Math.floor(hour / 24) % 3];
+    return near(a, regions[dest])
+      ? { type: dest === 'town' ? 'scavenge' : 'wait' }
+      : { type: 'walk_to', region: dest };
+  }
+  if (a.name === 'Sten') return { type: night(w.tick) ? 'sleep' : 'mine_stone' };
+  return { type: 'walk_to', region: night(w.tick) ? 'cabin' : 'town' };
+}
+export function ensureState(w) {
+  for (const a of w.actors) {
+    a.labelSv = a.name;
+    if (a.action) a.action.labelSv = actionLabels[a.action.type] || a.action.type;
+  }
+  for (const e of w.events || [])
+    e.actionLabelSv ||= actionLabels[e.what?.replaceAll(' ', '_')] || e.sv || 'Händelse';
+  w.temperament ||= { traits: ['stubborn', 'greedy', 'afraid_of_grim'], text: 'Envis, snål, rädd för Grim' };
+  w.goal ||= {
+    id: 'caravan',
+    name: 'Karavanen',
+    arrivesTick: 480,
+    arrivesClock: clock(480),
+    foodNeeded: 10,
+    goodsNeeded: 6,
+    status: 'waiting',
+  };
+  w.choices ||= [];
+  if (w.thread === undefined) w.thread = null;
+  w.regionNamesSv = regionNamesSv;
+  w.goal.arrivesClock = clock(w.goal.arrivesTick);
+  if (w.thread) w.thread.expiresClock = clock(w.thread.expiresTick);
+  updateGoal(w);
+  return w;
+}
+function updateGoal(w) {
+  let b = w.actors[0].inventory,
+    c = w.cabin.storage,
+    g = w.goal;
+  let foodRaw = b.food + b.fish + c.food + c.fish,
+    goodsRaw = Math.min(3, b.wood + c.wood) + b.stone + c.stone + b.scrap + c.scrap;
+  g.foodTotal = foodRaw;
+  g.goodsTotal = goodsRaw;
+  g.foodHave = Math.min(g.foodNeeded, foodRaw);
+  g.goodsHave = Math.min(g.goodsNeeded, goodsRaw);
+  if (g.next) {
+    g.next.have = { food: foodRaw, firewood: b.wood + c.wood, wallLevel: w.cabin.walls };
+    w.nextGoal = g.next;
+  }
+}
+export function tick(w, count = 1) {
+  ensureState(w);
+  w.pois ||= [];
+  w.grudge ||= 0;
+  for (const a of w.actors) {
+    a.rules ||= { avoid: [], trust: {} };
+    a.rules.avoid ||= [];
+    a.rules.trust ||= {};
+  }
+  for (let z = 0; z < count; z++) {
+    w.tick++;
+    if (w.thread && w.tick >= w.thread.expiresTick) resolveThread(w, 'ignore');
+    for (const d of w.delayed.filter((d) => d.tick <= w.tick)) {
+      if (d.type === 'thread_food') {
+        w.cabin.storage.food += 2;
+        log(w, 'Sten', 'delivered food', regionsObj('cabin'), {
+          kind: 'thread',
+          because: d.because,
+          sv: 'Sten kom med 2 mat eftersom jag gav honom sten.',
+        });
+      }
+      if (d.type === 'thread_favor') {
+        w.cabin.storage.food++;
+        log(w, 'Viktor', 'returned favor', regionsObj('cabin'), {
+          kind: 'thread',
+          because: d.because,
+          sv: 'Viktor gav mig 1 mat eftersom jag gjorde upp skulden.',
+        });
+      }
+      if (d.type === 'ally_food') {
+        w.cabin.storage.food += 2;
+        log(w, 'Sten', 'brought 2 food to the cabin', regionsObj('cabin'), {
+          kind: 'consequence',
+          because: {
+            day: Math.floor(d.origin / 144) + 1,
+            what: 'Bosse helped Sten through two friendly interactions',
+          },
+          sv: 'Sten kom med 2 mat eftersom Bosse hade hjälpt honom två gånger.',
+        });
+      }
+      if (d.type === 'cheat')
+        log(
+          w,
+          d.who,
+          `noticed Viktor cheated because of the trade on ${clock(d.origin).split(' ').slice(0, 2).join(' ')}`,
+          regionsObj('lake'),
+          {
+            kind: 'consequence',
+            because: { day: Math.floor(d.origin / 144) + 1, what: 'the trade with Viktor' },
+            sv: 'Viktor fuskade eftersom Bosse gjorde en affär med honom tidigare.',
+          },
+        );
+      if (d.type === 'favor') {
+        let v = w.actors.find((a) => a.name === 'Viktor');
+        log(w, 'Viktor', 'remembered the trade and offered Bosse a future favor', v, {
+          kind: 'consequence',
+          because: { day: Math.floor(d.origin / 144) + 1, what: 'Bosse traded with Viktor' },
+          sv: 'Viktor erbjöd en gentjänst eftersom Bosse handlade med honom.',
+        });
+      }
+      if (d.type === 'gossip') {
+        let g = w.actors.find((a) => a.name === 'Grim'),
+          v = w.actors.find((a) => a.name === 'Viktor');
+        g.memories.push({ tick: w.tick, who: 'Viktor', what: 'Bosse cabin is full of food' });
+        log(w, 'Viktor', 'told Grim that Bosse’s cabin is full of food', g);
+      }
+    }
+    w.delayed = w.delayed.filter((d) => d.tick > w.tick);
+    if (w.tick % 144 === 138) {
+      let m = w.actors.find((a) => a.name === 'Mira'),
+        b = w.actors[0];
+      if (
+        near(m, regions.cabin) &&
+        !w.cabin.lock &&
+        !(near(b, regions.cabin) && b.action?.type === 'guard_cabin') &&
+        w.cabin.storage.food > 0
+      ) {
+        w.cabin.storage.food--;
+        m.inventory.food = Math.min(10, m.inventory.food + 1);
+        let find = m.memories.find((x) => /found .* at the/.test(x.what));
+        log(
+          w,
+          'Mira',
+          `stole 1 food from the unguarded cabin${find ? ` because of the loot found on ${clock(find.tick).split(' ').slice(0, 2).join(' ')}` : ''}`,
+          regionsObj('cabin'),
+          {
+            kind: 'consequence',
+            because: find
+              ? { day: Math.floor(find.tick / 144) + 1, what: `${find.who} ${find.what}` }
+              : { day: Math.floor(w.tick / 144) + 1, what: 'the cabin had food and was unguarded' },
+            sv: 'Mira stal 1 mat eftersom stugan hade mat och stod obevakad.',
+          },
+        );
+      }
+    }
+    if (w.cabin.walls > 0 && w.tick - (w.cabin.lastWallCare ?? (w.cabin.lastWallCare = w.tick)) >= 360) {
+      w.cabin.walls--;
+      w.cabin.lastWallCare = w.tick;
+      log(w, 'Cabin', 'walls decayed by one level', regionsObj('cabin'));
+    }
+    for (let i = 0; i < w.actors.length; i++)
+      for (let j = i + 1; j < w.actors.length; j++) {
+        let a = w.actors[i],
+          b = w.actors[j];
+        if (dist(a, b) <= 1 && w.tick % 12 === 0) {
+          for (let [from, to] of [
+            [a, b],
+            [b, a],
+          ]) {
+            let memory = from.memories.find(
+              (m) =>
+                /^found .* at the/.test(m.what) &&
+                !to.memories.some((x) => x.tick === m.tick && x.what === m.what),
+            );
+            if (memory) {
+              to.memories.push(memory);
+              log(w, from.name, `told ${to.name} about ${memory.who} ${memory.what} because they met`, from, {
+                kind: 'consequence',
+              });
+            }
+          }
+        }
+      }
+    for (const a of w.actors) {
+      a.hunger = Math.min(100, a.hunger + 0.16);
+      a.energy = Math.max(0, a.energy - (w.goal.next && night(w.tick) ? 0.24 : 0.12));
+      if (a.hunger >= 100) a.hp = Math.max(0, a.hp - 0.12);
+      if (!a.action) {
+        let next = a.plan.shift();
+        if (
+          next &&
+          ((a.hunger > 85 &&
+            (a.inventory.food || a.inventory.fish || (near(a, regions.cabin) && w.cabin.storage.food))) ||
+            a.energy < 10)
+        ) {
+          a.plan.unshift(next);
+          log(w, a.name, 'postponed orders to survive', a);
+          next = routine(w, a);
+        }
+        start(w, a, next || routine(w, a));
+      }
+      let s = a.action;
+      if (s) s.labelSv = actionLabels[s.type] || s.type;
+      if (!s) continue;
+      if (s.type === 'walk_to') {
+        let steps = 2;
+        while (steps-- && (a.x !== s.x || a.y !== s.y)) {
+          if (a.x !== s.x) a.x += Math.sign(s.x - a.x);
+          else a.y += Math.sign(s.y - a.y);
+        }
+        s.remaining = Math.ceil((Math.abs(a.x - s.x) + Math.abs(a.y - s.y)) / 2);
+        if (s.remaining <= 0) {
+          a.action = null;
+          log(w, a.name, `arrived at ${s.region || s.npc}`, a);
+        }
+      } else if (--s.remaining <= 0) {
+        a.action = null;
+        complete(w, a, s);
+      }
+    }
+    // Raiders travel through the world and resolve their attack only on arrival.
+    if (w.tick % 144 === 120) {
+      let grim = w.actors.find((a) => a.name === 'Grim');
+      if (w.grudge > 0 || rand(w) < 0.6) {
+        grim.raiding = true;
+        grim.action = null;
+        grim.plan = [];
+        if (w.grudge > 0) {
+          let mira = w.actors.find((a) => a.name === 'Mira');
+          mira.raiding = true;
+          mira.action = null;
+          mira.plan = [];
+        }
+        log(w, 'Grim', 'set out toward the cabin', grim, {
+          kind: 'raid',
+          because: { what: 'Grim söker förråd' },
+          sv: 'Grim är på väg mot stugan för att leta förråd.',
+        });
+      }
+    }
+    for (const raider of w.actors.filter((a) => a.raiding)) {
+      if (!near(raider, regions.cabin)) {
+        raider.action = {
+          type: 'walk_to',
+          region: 'cabin',
+          x: 7,
+          y: 16,
+          remaining: Math.ceil(dist(raider, regionsObj('cabin')) / 2),
+          labelSv: 'På väg mot stugan',
+        };
+        continue;
+      }
+      raider.raiding = false;
+      raider.action = null;
+      let b = w.actors[0],
+        ally = w.actors.find((a) => a.name === 'Sten').ally,
+        guard = near(b, regions.cabin) && b.action?.type === 'guard_cabin';
+      let defended = guard || ally;
+      let losses = {};
+      if (!defended) {
+        let k = ['food', 'wood', 'scrap'].find((k) => w.cabin.storage[k] > 0);
+        if (k) {
+          w.cabin.storage[k]--;
+          losses[k] = 1;
+        }
+      } else {
+        w.grudge++;
+        w.grudgeOrigin = { what: 'räden stoppades' };
+      }
+      log(w, raider.name, defended ? 'turned back at the guarded cabin' : 'raided the cabin', raider, {
+        kind: 'raid',
+        losses,
+        because: { what: defended ? 'stugan försvarades' : 'stugan stod obevakad' },
+        sv: defended
+          ? `${raider.name} vände vid stugan eftersom ${guard ? 'Bosse vaktade' : 'Sten försvarade den'}.`
+          : `${raider.name} nådde stugan och tog ${Object.keys(losses).length ? '1 ' + { food: 'mat', wood: 'ved', scrap: 'skrot' }[Object.keys(losses)[0]] : 'ingenting'} eftersom den stod obevakad.`,
+      });
+    }
+    updateGoal(w);
+    let g = w.goal;
+    for (const [key, met] of [
+      ['foodMilestone', g.foodHave >= g.foodNeeded],
+      ['goodsMilestone', g.goodsHave >= g.goodsNeeded],
+    ])
+      if (met && !g[key]) {
+        g[key] = true;
+        log(w, 'Bosse', `caravan ${key} reached`, regionsObj('cabin'), {
+          kind: 'goal',
+          because: { day: Math.floor(w.tick / 144) + 1, what: 'gathering and trade orders' },
+          sv: `Karavanens mål för ${key === 'foodMilestone' ? 'mat' : 'varor'} är nått tack vare dina order.`,
+        });
+      }
+    if (w.tick >= g.arrivesTick && g.status === 'waiting') {
+      let full = g.foodHave >= g.foodNeeded && g.goodsHave >= g.goodsNeeded,
+        partial = g.foodHave >= g.foodNeeded || g.goodsHave >= g.goodsNeeded;
+      g.status = full ? 'joined' : 'missed';
+      g.outcome = full ? 'full' : partial ? 'partial' : 'missed';
+      g.reward = full ? 'Stenyxa och frön' : partial ? 'Frön och en skuld' : 'Ingen belöning';
+      let b = w.actors[0],
+        c = w.cabin.storage;
+      if (full) {
+        b.stoneAxe = true;
+        b.axe = true;
+        c.seeds = (c.seeds || 0) + 1;
+      } else if (partial) {
+        c.seeds = (c.seeds || 0) + 1;
+        g.debt = true;
+      } else {
+        let k = ['food', 'wood', 'scrap'].find((k) => c[k] > 0);
+        if (k) c[k]--;
+        b.hunger = Math.min(100, b.hunger + 15);
+      }
+      let because = { what: `${g.foodHave} mat och ${g.goodsHave} varor vid ankomsten` };
+      let text = full
+        ? `Karavanen gav mig stenyxa och frön eftersom vi hade ${g.foodHave} mat och ${g.goodsHave} varor.`
+        : partial
+          ? `Karavanen gav mig frön men lämnade en skuld eftersom vi bara hade ${g.foodHave} mat och ${g.goodsHave} varor.`
+          : `Karavanen tog en andel och jag blev hungrig eftersom vi bara hade ${g.foodHave} mat och ${g.goodsHave} varor.`;
+      g.dramatic = {
+        kind: 'caravan',
+        outcome: g.outcome,
+        title: 'Karavanen har kommit',
+        text,
+        reward: g.reward,
+        because,
+      };
+      g.next = {
+        id: 'winter',
+        name: 'Vintern kommer',
+        hint: 'Kalla nätter tar mer energi. Samla mat och ved och stärk muren.',
+        deadlineTick: 1296,
+        deadlineClock: clock(1296),
+        needs: { food: 20, firewood: 15, wallLevel: 2 },
+        have: {},
+      };
+      w.nextGoal = g.next;
+      log(w, 'Bosse', `caravan ${g.outcome}`, regionsObj('cabin'), {
+        kind: 'caravan',
+        because,
+        sv: text,
+        dramatic: g.dramatic,
+      });
+      log(w, 'Bosse', 'first frost', regionsObj('cabin'), {
+        kind: 'good',
+        because: { what: 'vintern närmar sig' },
+        sv: 'Första frosten kom eftersom vintern närmar sig; kalla nätter tar mer energi.',
+      });
+      updateGoal(w);
+    }
+  }
+  return w;
+}
+function regionsObj(name) {
+  let [x, y] = regions[name];
+  return { x, y };
+}
+export function queueOrder(w, plan, rules = {}) {
+  let b = w.actors[0];
+  b.rules ||= { avoid: [], trust: {} };
+  b.rules.avoid ||= [];
+  b.rules.trust ||= {};
+  if (rules.curfew !== undefined) b.rules.curfew = rules.curfew;
+  if (rules.keepFood !== undefined) b.rules.keepFood = rules.keepFood;
+  for (let n of rules.unavoid || [])
+    b.rules.avoid = b.rules.avoid.filter((x) => x.toLowerCase() !== n.toLowerCase());
+  for (let [name, v] of Object.entries(rules.trust || {})) b.rules.trust[name] = v;
+  for (let n of rules.avoid || []) if (!b.rules.avoid.includes(n)) b.rules.avoid.push(n);
+  if (new Set(b.plan.map((s) => s.orderId).filter(Boolean)).size >= 3)
+    return { ok: false, message: 'Three pending orders already queued.' };
+  ensureState(w);
+  let repeated = w.lastOrderText === rules._text;
+  w.lastOrderText = rules._text;
+  let deviations = [];
+  if (/\b(gift|give away|give .* to)\b/i.test(rules._text || '')) {
+    plan = [];
+    deviations.push('greedy: refuses to give away supplies');
+    w.choices.push({ tick: w.tick, type: 'refusal', what: 'refused gift order' });
+  }
+  if (b.action && !repeated) deviations.push('stubborn: finishes the current task first');
+  plan = plan.filter((s) => {
+    if (s.type === 'pay_tribute' && !repeated) {
+      deviations.push('stubborn: refuses tribute until ordered twice');
+      return false;
+    }
+    if (
+      s.type === 'guard_cabin' &&
+      s.tonight &&
+      w.grudge > 0 &&
+      !w.actors.find((a) => a.name === 'Sten').ally &&
+      !repeated
+    ) {
+      deviations.push('afraid_of_grim: refuses to guard alone at night until ordered twice');
+      return false;
+    }
+    if (
+      (s.region === 'mountain' || s.region === 'town' || s.type === 'mine_stone' || s.type === 'scavenge') &&
+      w.grudge > 0 &&
+      !repeated
+    ) {
+      deviations.push('afraid_of_grim: avoids the east while Grim holds a grudge');
+      return false;
+    }
+    if (s.type === 'trade_with' && s.want === 'food' && s.give === 'fish' && b.inventory.wood > 0) {
+      s.give = 'wood';
+      deviations.push('greedy: offers wood instead of food');
+    }
+    if (s.type === 'trade_with' && s.give === 'food') {
+      deviations.push('greedy: hoards food');
+      return false;
+    }
+    return true;
+  });
+  for (const reason of deviations)
+    log(w, 'Bosse', reason, b, {
+      kind: 'trait',
+      because: { day: Math.floor(w.tick / 144) + 1, what: reason },
+    });
+  let orderId = (w.nextOrderId = (w.nextOrderId || 0) + 1);
+  b.plan.push(...plan.map((s) => ({ ...s, orderId })));
+  w.choices.push({ tick: w.tick, type: 'order', id: orderId, what: rules._text, plan });
+  if (w.thread) {
+    let t = w.thread,
+      decline = /tacka? nej|avböj|neka|decline|refuse/i.test(rules._text || '');
+    if (decline) resolveThread(w, 'decline');
+    else if (
+      plan.some(
+        (s) =>
+          (['trade_with', 'talk_to'].includes(s.type) && s.npc?.toLowerCase() === t.npc.toLowerCase()) ||
+          (s.type === 'pay_tribute' && t.npc === 'Grim'),
+      )
+    )
+      resolveThread(w, 'accept');
+  }
+  return { ok: true, message: 'Order queued.', plan, deviations };
+}
+
+export function resolveThread(w, choice) {
+  let t = w.thread;
+  if (!t) return;
+  let b = w.actors[0],
+    c = w.cabin.storage,
+    n = w.actors.find((a) => a.name === t.npc),
+    because = {
+      threadId: t.id,
+      playerChoice: choice,
+      what: `${t.npc}: ${choice === 'accept' ? 'spelaren tackade ja' : choice === 'decline' ? 'spelaren tackade nej' : 'spelaren svarade inte'}`,
+    },
+    sv;
+  if (t.npc === 'Mira') {
+    if (choice === 'accept') {
+      let k = b.inventory.scrap
+        ? 'scrap'
+        : b.inventory.wood
+          ? 'wood'
+          : c.scrap
+            ? 'scrap'
+            : c.wood
+              ? 'wood'
+              : null;
+      if (k) {
+        let source = b.inventory[k] ? b.inventory : c;
+        source[k]--;
+        if (b.rules.trust.mira === 'low') {
+          w.grudge++;
+          sv =
+            'Mira tog 1 ' +
+            (k === 'wood' ? 'ved' : 'skrot') +
+            ' och svek mig eftersom jag accepterade trots låg tillit.';
+        } else {
+          c.food += 2;
+          b.grimTip = true;
+          sv =
+            'Mira gav mig 2 mat och ett tips om Grim för 1 ' +
+            (k === 'wood' ? 'ved' : 'skrot') +
+            ' eftersom jag accepterade. Jag gillar inte att betala!';
+        }
+      } else sv = 'Mira kunde inte slutföra affären eftersom jag accepterade utan ved eller skrot.';
+    } else if (choice === 'ignore') {
+      w.grudge++;
+      w.grudgeOrigin = because;
+      sv = 'Mira gick till Grim och risken för räd ökade eftersom jag inte svarade på affären.';
+    } else sv = 'Mira drog sig undan eftersom jag tackade nej till affären.';
+  } else if (t.npc === 'Sten') {
+    if (choice === 'accept' && (b.inventory.stone || c.stone)) {
+      (b.inventory.stone ? b.inventory : c).stone--;
+      n.ally = true;
+      n.kindnessOrigin = because;
+      w.delayed.push({ tick: w.tick + 24, type: 'thread_food', origin: w.tick, because });
+      sv = 'Sten fick 1 sten och lovade hjälpa mig eftersom jag accepterade.';
+    } else
+      sv = `Sten svalnade eftersom jag ${choice === 'ignore' ? 'inte svarade' : choice === 'decline' ? 'tackade nej' : 'saknade sten'}.`;
+  } else {
+    if (choice === 'accept') {
+      n.ally = true;
+      w.delayed.push({ tick: w.tick + 24, type: 'thread_favor', origin: w.tick, because });
+      sv = 'Viktor räknade skulden som betald eftersom jag pratade med honom.';
+    } else {
+      n.debtOutstanding = true;
+      sv = `Viktor höjde priset på nästa affär eftersom jag ${choice === 'ignore' ? 'inte svarade' : 'tackade nej'}.`;
+    }
+  }
+  w.choices.push({ tick: w.tick, type: 'response', threadId: t.id, choice });
+  w.resolvedLast = { id: t.id, npc: t.npc, choice, tick: w.tick, text: sv };
+  log(w, t.npc, `thread ${choice}`, n, { kind: 'thread', because, sv });
+  w.thread = null;
+}

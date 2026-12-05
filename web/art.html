@@ -1,0 +1,37 @@
+<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Agent Survival</title>
+<link rel="stylesheet" href="/render/art.css"></head><body>
+<canvas id="view" aria-label="Världen. Bosse och de andra överlevarna."></canvas>
+<div id="labels"></div>
+<div id="bubble" hidden><span id="bubbleText"></span></div>
+
+<section id="hero" class="panel">
+  <button id="face" class="face" title="Följ Bosse"><img src="/render/assets/chars/Hunter_face.png" alt=""></button>
+  <div class="who"><div class="name">BOSSE</div><div id="temper" class="temper"></div>
+    <div id="hearts" class="hearts"></div>
+    <div class="meter"><img src="/render/assets/icons/Meat.png" alt="" title="Mat"><span class="track"><i id="foodBar"></i></span></div>
+    <div class="meter"><img src="/render/assets/icons/Moon.png" alt="" title="Energi"><span class="track energy"><i id="energyBar"></i></span></div>
+  </div>
+</section>
+
+<section id="clock" class="panel slim"><canvas id="sky" width="12" height="12"></canvas><span id="clockText">Dag 1 08:00</span><div id="doing"></div></section>
+
+<section id="mapPanel" class="panel"><canvas id="mini" width="200" height="140"></canvas>
+  <nav id="jump"><button data-r="cabin">Stugan</button><button data-r="forest">Skogen</button><button data-r="lake">Sjön</button><button data-r="mountain">Toppen</button><button data-r="town">Staden</button></nav></section>
+
+<section id="quest" class="panel" hidden></section>
+
+<section id="chat" class="panel">
+  <div id="log"></div>
+  <form id="say"><input id="words" autocomplete="off" maxlength="1000" placeholder="Säg åt Bosse vad han ska göra..."><button class="btn">Skicka</button></form>
+</section>
+
+<section id="store" class="panel">
+  <div class="cap">STUGAN</div>
+  <div id="slots"></div>
+  <div id="upgrades"></div>
+  <button id="reportBtn" class="btn wide">Rapport</button>
+</section>
+
+<div id="toast" hidden></div>
+<dialog id="away"><div class="paper"><h2>Medan du var borta</h2><div id="reportBody"></div><form method="dialog"><button class="btn" autofocus>Tillbaka till världen</button></form></div></dialog>
+<script type="module" src="/render/main.js"></script></body></html>

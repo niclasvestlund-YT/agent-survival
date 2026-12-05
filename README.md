@@ -1,0 +1,70 @@
+# Agent Survival
+
+**A survival game you play by giving orders in plain words. You never steer your guy; he lives his own life, and the world keeps going while you are away.**
+
+> **"hugg ved och bygg en mur, men lita inte på killen vid sjön"**
+> *("chop wood and build a wall, but don't trust the guy by the lake")*
+>
+> A perfectly ordinary order that reveals the whole world: who lives by the lake, why you don't trust him, and what the wall is for. Every surprise you read when you come back should be traceable to something *you* chose.
+
+You own one little survivor, **Bosse**, in a small 2D pixel world (forest, lake, mountain, ruined town, your cabin). You tell him what to do in Swedish or English. He interprets the order through his temperament (stubborn, greedy, afraid of Grim), answers in character, and gets on with it. Actions take real in-game time. When you log off, the world keeps ticking: Viktor trades (or cheats), Mira scavenges (or steals), Sten can become an ally, Grim holds a grudge and raids. When you come back you get a short *"Medan du var borta"* ("while you were away") report with a reason for every surprise, a caravan that arrives on day 4 as the shared goal, and one open thread that expires ("Mira offers a deal, answer before dark").
+
+| | |
+|---|---|
+| ![day](docs/screenshots/art-1-dag.png) | ![report](docs/screenshots/art-2-rapport.png) |
+| ![caravan](docs/screenshots/art-3-karavan.png) | ![night](docs/screenshots/art-4-natt-rad.png) |
+
+(The UI is in Swedish. `docs/screenshots/classic-1-rapport.png` shows the older "classic" renderer, `docs/screenshots/mobile.png` the mobile layout.)
+
+## How it works
+
+- **The simulation is deterministic rules in code** (`src/sim.js`, seeded RNG, 1 tick = 10 in-game minutes). The event log is the source of truth.
+- **The LLM only does two things:** turn a plain-words order into a plan from a fixed action list (`src/llm.js`), and optionally rewrite the already-factual report lines in Bosse's voice. It can never change world state, and its prose is validated against the event log (names and numbers must appear in the facts), otherwise a Swedish template is used.
+- **The LLM is optional.** Without `OPENAI_API_KEY` (or with `LLM_DISABLED=1`) a keyword parser and template reports work fully offline.
+- **Hard spend cap:** every call is logged to `data/llm-calls.jsonl` and the total is capped at `LLM_BUDGET_USD` (default and maximum `1`). A full 3-day playtest costs well under one cent with `gpt-4o-mini`.
+- **Play through your own AI:** an MCP server (`/mcp`, or stdio) lets ChatGPT, Claude, Claude Code and others talk to Bosse, so your own subscription does the thinking.
+
+## Run it
+
+Requires Node 24.
+
+```sh
+npm install
+npm start                 # http://localhost:8787  (art renderer; /classic.html is the old one)
+npm test                  # fast offline smoke tests
+npm run playtest          # a 3-day scripted session, offline (writes notes/session-playtest-offline.md)
+```
+
+Optional environment variables:
+
+| Variable | Meaning |
+|---|---|
+| `PORT` (8787), `TICK_MS` (5000) | HTTP port; real milliseconds per 10-minute tick |
+| `OPENAI_API_KEY` | enables LLM order parsing and report prose (`gpt-4o-mini`) |
+| `LLM_DISABLED=1` | never call an LLM |
+| `LLM_BUDGET_USD` | lower the spend cap (max 1) |
+| `GAME_PASSWORD` | password-protect everything (pages, API, MCP); required when `NODE_ENV=production` |
+| `GAME_MCP_TOKEN` | separate bearer token for MCP clients (else the password is used) |
+
+State persists in `data/world.json` (untracked). Delete it to reset. The server catches up elapsed time on restart, which is how "away" works. `POST /api/ff {"hours":10}` fast-forwards for testing. See `DEPLOY.md` for a private Fly.io deploy.
+
+## Connect an AI over MCP
+
+Tools: `status`, `give_order(text)`, `look_around`, `read_report`.
+
+```sh
+# Claude Code, with the server running locally
+claude mcp add --transport http agent-survival http://localhost:8787/mcp
+# or stdio (proxies the running HTTP server)
+claude mcp add agent-survival -- node /path/to/agent-survival/src/mcp-stdio.js
+```
+
+If `GAME_PASSWORD` is set, add `--header "Authorization: Bearer <token>"`. Then ask: *"How is Bosse doing?"* or *"Tell him to chop wood and build a wall, but not to trust Viktor."*
+
+## Status
+
+A playable prototype, not a finished game. It works: orders, temperament, standing rules, delayed consequences with `because` links, walking raiders, a caravan goal with full/partial/missed outcomes and a winter goal after it, expiring open threads, Swedish UI, smooth pixel renderer, password auth. Not yet: real choice density (many days feel quiet), richer report prose, multiplayer, seasons that end in winter. See `AGENTS.md` for the design rules and a review checklist.
+
+## License
+
+Code: MIT (`LICENSE`). Art: CC0 packs by Pixel-boy/AAA (Ninja Adventure) and Kenney, credited in `ASSETS.md`.

@@ -1,0 +1,38 @@
+# Private deploy config for Fly.io. See DEPLOY.md.
+# Change `app` to a unique name (or let `fly launch --copy-config` rename it).
+app = "agent-survival-CHANGE-ME"
+# iad = Ashburn, one of the two regions the cited $2.19/mo price applies to.
+primary_region = "iad"
+
+[build]
+
+[env]
+  PORT = "8080"
+  NODE_ENV = "production"
+  TICK_MS = "5000"
+  # OPENAI_API_KEY, GAME_PASSWORD and (optional) GAME_MCP_TOKEN are SECRETS:
+  # set them with `fly secrets set`, never here.
+
+[mounts]
+  source = "survival_data"
+  destination = "/app/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The world must keep ticking while nobody is online: never stop the machine.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/login"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

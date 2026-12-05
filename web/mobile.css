@@ -1,0 +1,42 @@
+/* Mobile layout. Loaded from index.html via one <link>; everything is inside a
+   media query, so desktop (>850px) is untouched. Selectors are prefixed with
+   `body` so they win over the inline <style> blocks regardless of load order. */
+@media (max-width:850px){
+  body{font-size:15px;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  body header{height:auto;flex-wrap:wrap;padding:8px 12px;gap:4px 14px}
+  /* Caravan goal widget (fun pass) lives in the header: let it wrap instead of widening the page. */
+  body header #goal{flex:1 1 100%;flex-wrap:wrap;gap:6px 12px}
+  body #goal .goal-title{white-space:normal;flex:1 1 100%}
+  body #goal .goal-meter{flex:1 1 120px;max-width:none}
+  body .thread-banner{flex-wrap:wrap}
+  body{overflow-x:hidden}
+  body h1{font-size:17px}
+  body main{padding:8px;gap:8px}
+  body canvas{border-width:2px}              /* map keeps width:100%, height:auto => scales to fit */
+  body .world .muted{font-size:10px;margin:4px 0 0}
+
+  /* Right-hand panel becomes a single column; important bits float to the top. */
+  body aside{display:flex;flex-direction:column;width:100%;max-height:none;padding:12px;border-width:1px;overflow:visible}
+  body aside>*{order:20}                      /* default: keep DOM order */
+  body aside>h2:first-child{display:none}     /* "Tell Bosse..." (the order box is the bottom bar) */
+  body aside>#chat{order:1}                   /* Bosse's latest reply */
+  body aside>h2:has(+#plan){order:2;margin-top:10px}
+  body aside>#plan{order:3}                   /* current plan */
+  body aside>#reportButton{order:4;width:100%;min-height:48px;font-size:16px;margin:12px 0 4px} /* away report */
+  body aside #chat{max-height:34vh;max-height:34dvh;overflow:auto;margin:0}
+
+  /* Order box: fixed thumb-reachable bar at the bottom of the screen. */
+  body #order{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#26302a;border-top:2px solid #72805c;
+    display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:stretch}
+  body #order label{display:none}
+  body #order textarea{grid-column:1;grid-row:1;height:72px;min-height:72px;font-size:16px;resize:none;border-radius:4px}
+  body #order button{grid-column:2;grid-row:1;margin:0;min-width:84px;font-size:16px;border-radius:4px}
+  body #order #feedback{grid-column:1/-1;grid-row:2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:0}
+  body #order #feedback:empty{display:none}
+
+  body button{min-height:44px}
+  body dialog{width:94vw;max-width:94vw;max-height:88vh;max-height:88dvh;overflow:auto;padding:16px;border-width:4px}
+  body dialog h1{font-size:18px}
+}
+@media (max-width:360px){body #order button{min-width:70px}}
