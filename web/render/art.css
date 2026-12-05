@@ -152,4 +152,4 @@ dialog::backdrop{background:#0a0805b0}
 #teachForm{display:flex;flex-direction:column;gap:4px;margin-top:6px}
 #skillMsg{margin-top:4px;font-size:13px}
 #skillMsg.good{color:#7fd68a}#skillMsg.bad{color:#f08a6a}
-@media (max-width:900px){#skills{top:auto;bottom:8px;left:8px;width:calc(100vw - 16px);max-height:45vh}}
+@media (max-width:900px){#skills{top:auto;bottom:150px;left:8px;width:calc(100vw - 16px);max-height:36vh}}

@@ -53,6 +53,11 @@ try {
   if (await page.$('#skills.collapsed')) await page.click('#skillsToggle');
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, 'skills-2-hud.png') });
+  const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await m.goto('http://localhost:8805/art.html', { waitUntil: 'networkidle' });
+  await m.keyboard.press('Escape');
+  await m.waitForTimeout(800);
+  await m.screenshot({ path: path.join(out, 'skills-3-mobile.png') });
   console.log('errors:', errs.join('|') || 'none');
 } finally {
   await browser.close();

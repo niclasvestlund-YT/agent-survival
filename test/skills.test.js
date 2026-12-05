@@ -80,3 +80,25 @@ test('report merges repeated skill use into one line', () => {
   assert.equal(m.length, 1);
   assert.equal(m[0].text, 'Used Lake fishing x2: +4 fish');
 });
+test('Viktor charges a surcharge once Bosse has been stealing', () => {
+  const w = fresh();
+  const [b, v] = [w.actors[0], w.actors.find((a) => a.name === 'Viktor')];
+  w.rep.notoriety = 3;
+  b.x = v.x; b.y = v.y; b.inventory.fish = 6; v.inventory.food = 5; v.inventory.fish = 0;
+  b.plan = [{ type: 'trade_with', npc: 'Viktor', give: 'fish', want: 'food' }];
+  tick(w, 4);
+  const e = w.events.find((x) => /surcharge/.test(x.what));
+  assert.ok(e && /stealing/.test(e.because.what), 'surcharge with a because');
+});
+test('Grim sometimes holds back from raiding a known thief, and says why', () => {
+  let held = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    const w = fresh(seed);
+    w.title = { path: 'thief', title: 'Bosse the Thief' };
+    w.rep.notoriety = 5; w.grudge = 0; w.tick = 119;
+    tick(w, 2);
+    const e = w.events.find((x) => /held back from raiding/.test(x.what));
+    if (e) { held++; assert.match(e.because.what, /respects Bosse the Thief/); assert.ok(!w.actors.find((a) => a.name === 'Grim').raiding); }
+  }
+  assert.ok(held > 3, 'Grim hesitated in some seeds: ' + held);
+});

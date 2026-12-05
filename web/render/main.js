@@ -752,7 +752,7 @@ async function showReport(force) {
             .map((s) => `<p>${esc(s)}</p>`)
             .join(''));
     const th = r.thread
-      ? `<div class="thread"><b>Bosse is waiting for your answer</b> ${esc(r.thread.text)}${r.thread.expiresClock ? `<small>Reply before ${esc(String(r.thread.expiresClock))}</small>` : ''}${r.thread.stakes?.answer ? `<small class="yes">If answered: ${esc(r.thread.stakes.answer)}</small>` : ''}${r.thread.stakes?.ignore ? `<small class="no">If ignored: ${esc(r.thread.stakes.ignore)}</small>` : ''}</div>`
+      ? `<div class="thread"><b>Bosse is waiting for your answer:</b> ${esc(r.thread.text)}${r.thread.expiresClock ? `<small>Reply before ${esc(String(r.thread.expiresClock))}</small>` : ''}${r.thread.stakes?.answer ? `<small class="yes">If answered: ${esc(r.thread.stakes.answer)}</small>` : ''}${r.thread.stakes?.ignore ? `<small class="no">If ignored: ${esc(r.thread.stakes.ignore)}</small>` : ''}</div>`
       : '';
     const displayLines = (r.lines || []).filter((l) => !(r.dramatic && l.text === r.dramatic.text));
     const moments = (r.moments?.filter((m) => validWhere(m.where)).length ? r.moments : displayLines.filter((l) => validWhere(l.where)).slice(0, 3)).filter((m) => validWhere(m.where));

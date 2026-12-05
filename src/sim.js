@@ -83,10 +83,10 @@ export const SV_WORDS = {};
 export function svText(text) { return text; }
 function log(w, who, what, where, extra = {}) {
   let witnesses = w.actors.filter((a) => dist(a, where) <= 4).map((a) => a.name);
-  if (['raid', 'consequence'].includes(extra.kind) && !extra.because)
+  if (extra.kind === 'raid' && !extra.because)
     extra.because = {
       day: Math.floor(w.tick / 144) + 1,
-      what: 'the earlier encounter or available opportunity',
+      what: 'the cabin was an easy target',
     };
   if (extra.because && typeof extra.because === 'object' && extra.because.what)
     extra.because = { ...extra.because, what: svText(extra.because.what) };
@@ -922,7 +922,7 @@ export function tick(w, count = 1) {
             );
             if (memory) {
               to.memories.push(memory);
-              log(w, from.name, `told ${to.name} about ${memory.who} ${memory.what} because they met`, from, {
+              log(w, from.name, `told ${to.name} that ${memory.who} ${memory.what} because they met`, from, {
                 kind: 'consequence',
               });
             }
@@ -1177,6 +1177,7 @@ export function queueOrder(w, plan, rules = {}) {
   for (const reason of deviations)
     log(w, 'Bosse', reason, b, {
       kind: 'trait',
+      text: `Bosse (${reason.split(': ')[0]}) ${reason.split(': ').slice(1).join(': ')}.`,
       because: { day: Math.floor(w.tick / 144) + 1, what: reason },
     });
   let orderId = (w.nextOrderId = (w.nextOrderId || 0) + 1);
@@ -1222,7 +1223,7 @@ function createDilemma(w) {
     stakes: { answer: d.options.map(o => o[3]).join(' '), ignore: d.ignore.text },
     resolvedLast: w.resolvedLast || null };
   log(w, d.npc, 'dilemma appeared', location, { kind:'thread', text: d.text,
-    because: { what: `The ${d.title.toLowerCase()} situation arose` } });
+    because: { what: `day ${Math.floor(w.tick / 144) + 1} brought "${d.title}"` } });
 }
 function resolveDilemma(w, choice) {
   const thread = w.thread, d = definition(thread);
