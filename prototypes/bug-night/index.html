@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><title>Bug Night</title>
+<style>
+@font-face{font-family:Ninja;src:url(/render/assets/ui/NormalFont.ttf)}
+*{box-sizing:border-box;word-spacing:.3em}html,body{margin:0;height:100%;background:#12170f;overflow:hidden;font:16px Ninja,monospace;color:#fff3cf;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;cursor:crosshair}
+.p{position:fixed;background:#2b2118ee;border:3px solid #e9a23b;box-shadow:0 0 0 3px #241a14;padding:6px 10px}
+#chips{left:10px;top:10px;font-size:26px;display:flex;align-items:center;gap:8px}
+#chips i{width:18px;height:18px;background:#7df3ff;border:2px solid #fff;box-shadow:0 0 8px #7df3ff;display:inline-block}
+#chips small{font-size:14px;color:#9fd4ff}
+#wave{left:50%;top:10px;transform:translateX(-50%);text-align:center;min-width:290px}
+#wave .t{font-size:20px;color:#ffd34d}#wave .row{display:flex;gap:14px;justify-content:center;margin-top:4px;font-size:20px}
+#wave .row span{display:inline-flex;align-items:center;gap:4px}
+#wave .go{margin-top:6px;font:15px Ninja;background:#e9a23b;color:#241a14;border:0;padding:4px 10px;cursor:pointer}
+#score{right:10px;top:10px;text-align:right;font-size:18px}
+#crew{left:10px;bottom:10px;display:flex;gap:8px}
+.u{width:64px;text-align:center;cursor:pointer;border:3px solid #6b4c35;background:#241a14;padding:2px;position:relative}
+.u.sel{border-color:#ffd34d}.u.dead{opacity:.3;filter:grayscale(1)}
+.u img{width:40px;height:40px;image-rendering:pixelated;display:block;margin:0 auto}
+.u .n{font-size:12px}.u .tr{font-size:11px;color:#9fd4ff}
+.u .hp{height:5px;background:#3a1812;margin-top:2px}.u .hp b{display:block;height:100%;background:#7fd68a}
+#build{left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px}
+.b{font:16px Ninja;background:#3b2b1d;color:#fff3cf;border:3px solid #735336;padding:6px 10px;cursor:pointer;min-width:84px}
+.b.on{background:#e9a23b;color:#241a14;border-color:#ffd34d}.b small{display:block;font-size:12px;color:#9fd4ff}.b.on small{color:#4a2a10}.b.no{opacity:.45}
+#abil{right:10px;bottom:10px;display:flex;gap:8px;align-items:center}
+.a{position:relative;width:58px;height:58px;background:#3b2b1d;border:3px solid #ffd34d;font-size:26px;text-align:center;line-height:50px;cursor:pointer;overflow:hidden}
+.a small{position:absolute;right:3px;bottom:0;font-size:11px;line-height:12px;color:#9fd4ff}.a .cd{position:absolute;left:0;bottom:0;width:100%;background:#000a;height:0}
+#xp{font-size:14px;text-align:center;min-width:80px}#xp .bar{height:6px;background:#3a2c14;margin-top:3px}#xp .bar b{display:block;height:100%;background:#ffd34d}
+#event{left:50%;top:118px;transform:translateX(-50%);text-align:center;min-width:250px;display:none}
+#event .l{font-size:19px;margin-bottom:6px}#event .o{display:flex;gap:8px;justify-content:center}#event .ttl{height:4px;background:#e9a23b;margin-top:6px}
+#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000a;flex-direction:column;gap:14px;text-align:center}
+#over h1{font-size:44px;margin:0;color:#ff8f78}#over .s{font-size:26px}
+#hint{left:50%;bottom:86px;transform:translateX(-50%);font-size:14px;color:#cdb994;display:none;padding:2px 10px}
+#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);font-size:46px;color:#ffd34d;text-shadow:3px 3px 0 #000;opacity:0;pointer-events:none;transition:opacity .4s}
+@media (max-width:760px){#wave{left:10px;right:10px;transform:none;top:56px;min-width:0;padding:3px}#wave .t{font-size:15px}#wave .row{font-size:15px;margin-top:2px}#wave .go{display:none}#score{display:none}#chips small{display:none}.u{width:50px}.u img{width:30px;height:30px}.u .tr{display:none}.b{min-width:60px;padding:4px 6px;font-size:13px}.a{width:44px;height:44px;line-height:36px}#crew{bottom:70px;left:6px;padding:3px}#abil{bottom:128px;right:6px}#hint{display:none!important}#event{top:130px}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="chips" class="p"><i></i><span id="chipN">0</span><small id="chipHint"></small></div>
+<div id="wave" class="p"></div>
+<div id="score" class="p"></div>
+<div id="event" class="p"></div>
+<div id="crew" class="p"></div>
+<div id="build" class="p"></div>
+<div id="abil" class="p"></div>
+<div id="hint" class="p"></div>
+<div id="toast"></div>
+<div id="over"><h1>THE CAMP FELL</h1><div class="s" id="overS"></div><button class="b on" id="again">Again (R)</button></div>
+<script type="module" src="game.js"></script></body></html>
