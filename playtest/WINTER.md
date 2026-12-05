@@ -15,4 +15,4 @@ What changed (`src/winter.js`)
 - The lake is iced over (fishing succeeds 40% of the time and yields 3, not 5) and the axe is slow (half yield), so stores must be built before the frost. Fields freeze.
 - Grim is bolder in winter (+1 raider).
 - The score rewards preparation: survived 60, plus half of health, 10 per unhurt night, food, firewood, walls, fields, allies, skills, caravan.
-- Honest limit: with the improved default routine, a no-orders Bosse still survives about 5 of 8 seasons. The player who gives good orders sees fewer hurt nights, higher score and more health, but death is mostly reserved for neglect.
+- Honest limit: with the improved default routine, a no-orders Bosse survives 3 of 8 seasons and dies on the last night (day 14) in the rest; one fish order a day gets 7 of 8 through, a diligent player 8 of 8. The spread between styles is real but modest: scripted orders add about 50 points, not more survival, which still needs tuning.
